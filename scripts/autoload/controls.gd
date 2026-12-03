@@ -46,6 +46,25 @@ const DEFAULTS := {
 ## 2P 참여 키 (키보드 오른쪽). 패드는 아무 패드의 시작(Menu) 버튼.
 const JOIN_KEYS: Array[Key] = [KEY_KP_ENTER, KEY_ENTER]
 const PAUSE_KEYS: Array[Key] = [KEY_ESCAPE]
+## 키 바꾸기에서 쓸 수 없는 키 (일시정지, 2P 참여, 전체 화면)
+const RESERVED_KEYS: Array[Key] = [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11]
+
+const LAYOUTS: Array[String] = ["kb1", "kb2", "pad"]
+const LAYOUT_NAMES := {"kb1": "키보드 1P", "kb2": "키보드 2P", "pad": "패드"}
+const ACTION_NAMES := {
+	"left": "왼쪽", "right": "오른쪽", "jump": "뛰기", "quiet": "조용히 걷기",
+	"attack": "공격", "block": "막기", "sound": "소리 내기",
+}
+
+## 글자로 적기 어려운 키는 짧은 기호로
+const KEY_NAMES := {
+	KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓",
+	KEY_PERIOD: ".", KEY_COMMA: ",", KEY_SLASH: "/", KEY_SEMICOLON: ";",
+	KEY_APOSTROPHE: "'", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]",
+	KEY_MINUS: "-", KEY_EQUAL: "=", KEY_BACKSLASH: "\\", KEY_QUOTELEFT: "`",
+	KEY_KP_ADD: "Num+", KEY_KP_SUBTRACT: "Num-", KEY_KP_MULTIPLY: "Num*",
+	KEY_KP_DIVIDE: "Num/", KEY_KP_PERIOD: "Num.",
+}
 
 const PAD_BUTTON_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
@@ -199,7 +218,7 @@ func leave_slot() -> void:
 
 ## 2P 가 참여할 때 누르는 것 (일시정지 메뉴에 적는다)
 func join_hint() -> String:
-	return "패드 Menu 버튼 · 키보드 숫자패드 Enter"
+	return "패드 Menu · 숫자패드 Enter"
 
 
 ## 패드를 만지면: 메뉴에서는 곧바로 1P 패드, 게임 중에는 1P 패드가 없을 때만 넘겨받는다.
@@ -242,6 +261,72 @@ func _load_bindings() -> void:
 				bindings[layout][action] = list
 
 
+## 키 하나를 바꾼다. 같은 배치에서 그 키를 쓰던 동작과는 서로 맞바꾼다.
+## 패드의 왼쪽·오른쪽은 스틱이 늘 함께 듣는다.
+func set_binding(layout: String, action: String, b: Dictionary) -> void:
+	var list: Array = bindings[layout][action]
+	var old_first: Dictionary = list[0] if not list.is_empty() else {}
+	for other in ACTIONS:
+		if other == action:
+			continue
+		var others: Array = bindings[layout][other]
+		for i in others.size():
+			if same_binding(others[i], b):
+				if old_first.is_empty() or same_binding(old_first, b):
+					others.remove_at(i)
+				else:
+					others[i] = old_first
+				break
+		if others.is_empty():
+			others.append(DEFAULTS[layout][other][0])
+	var fresh: Array = [b]
+	if layout == "pad" and (action == "left" or action == "right"):
+		for e in list:
+			if e.has("axis"):
+				fresh.append(e)
+	bindings[layout][action] = fresh
+	save_bindings()
+
+
+## 한 배치를 처음 상태로
+func reset_layout(layout: String) -> void:
+	bindings[layout] = DEFAULTS[layout].duplicate(true)
+	save_bindings()
+
+
+func save_bindings() -> void:
+	Settings.bindings = bindings.duplicate(true)
+	Settings.save_settings()
+
+
+static func same_binding(a: Dictionary, b: Dictionary) -> bool:
+	if a.has("key") and b.has("key"):
+		return int(a["key"]) == int(b["key"])
+	if a.has("button") and b.has("button"):
+		return int(a["button"]) == int(b["button"])
+	if a.has("axis") and b.has("axis"):
+		return int(a["axis"]) == int(b["axis"]) and int(a.get("dir", 1)) == int(b.get("dir", 1))
+	return false
+
+
+## 다른 키보드 배치(1P↔2P)가 이 키를 쓰고 있나. 한 키보드를 같이 쓰니 겹치면 안 된다.
+func key_taken_by_other(layout: String, keycode: Key) -> bool:
+	var other := "kb2" if layout == "kb1" else "kb1"
+	for action in ACTIONS:
+		for e in bindings[other][action]:
+			if e.has("key") and int(e["key"]) == keycode:
+				return true
+	return false
+
+
+## 설정 화면에 쓰는 글자: 그 동작에 묶인 것 모두
+func binding_text(layout: String, action: String) -> String:
+	var parts: PackedStringArray = []
+	for e in bindings.get(layout, {}).get(action, []):
+		parts.append(_one_label(e))
+	return " · ".join(parts)
+
+
 ## 표시용 이름. 패드를 쓰는 중이면 패드 버튼 이름을 돌려준다.
 func action_label(action: String, player_index := 0) -> String:
 	if last_kind == "pad" and player_index == 0:
@@ -271,6 +356,8 @@ func _one_label(b: Dictionary) -> String:
 			shown = DisplayServer.keyboard_get_label_from_physical(keycode)
 			if shown == KEY_NONE:
 				shown = keycode
+		if KEY_NAMES.has(shown):
+			return KEY_NAMES[shown]
 		return OS.get_keycode_string(shown)
 	if b.has("button"):
 		return PAD_BUTTON_NAMES.get(int(b["button"]), "버튼%d" % int(b["button"]))

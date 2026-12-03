@@ -38,7 +38,10 @@ func _ready() -> void:
 				for item in kv[1].split(","):
 					var parts := item.split("@")
 					var span := parts[1].split("-")
-					_holds.append({"key": OS.find_keycode_from_string(parts[0]), "from": int(span[0]), "to": int(span[1])})
+					var code := OS.find_keycode_from_string(parts[0].replace("_", " "))
+					if code == KEY_NONE:
+						push_error("모르는 키 이름: " + parts[0])
+					_holds.append({"key": code, "from": int(span[0]), "to": int(span[1])})
 			"stage":
 				Game.stage_index = int(kv[1])
 			"at":
@@ -57,10 +60,14 @@ func _ready() -> void:
 					var parts := item.split("@")
 					_downs.append(Vector2i(int(parts[0]), int(parts[1])))
 	DirAccess.make_dir_recursive_absolute(_out)
+	# 이 노드는 멈추지 않지만, 띄운 장면은 실제 게임처럼 일시정지에 멈춰야 한다
 	if _scene != "":
-		add_child(load(_scene).instantiate())
+		var scene: Node = load(_scene).instantiate()
+		scene.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(scene)
 		return
 	var stage: Stage = load(STAGE_SCENE).instantiate()
+	stage.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if _map != "":
 		var data := StageData.new()
 		data.map_path = _map

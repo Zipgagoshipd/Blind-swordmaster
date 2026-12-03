@@ -46,6 +46,7 @@ var goal_point := Vector2.ZERO  ## 스테이지의 목적지 (출구 X, 없으�
 var killed := {}                ## 죽인 적의 spawn_id
 var _alive := {}                ## spawn_id → 살아 있는 적
 var boss: BellBoss
+var pause_menu: PauseMenu
 var _respawn_timer := 0.0
 var _fade_in := 0.0
 var _leaving := 0.0
@@ -90,6 +91,7 @@ func _ready() -> void:
 	_spawn_enemies()
 	_spawn_boss()
 	_setup_weather()
+	_setup_pause()
 	camera.setup(self, map)
 	Controls.join_requested.connect(_on_join_requested)
 	Game.on_stage_ready(self)
@@ -189,6 +191,17 @@ func _setup_weather() -> void:
 		add_child(layer)
 		var rain := RainLayer.new()
 		layer.add_child(rain)
+
+
+## 일시정지 메뉴 (멈춘 동안에도 돌아가는 층)
+func _setup_pause() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	pause_menu = PauseMenu.new()
+	pause_menu.stage = self
+	layer.add_child(pause_menu)
 
 
 func _spawn_checkpoints() -> void:
@@ -408,6 +421,11 @@ func _respawn_all() -> void:
 	camera.snap_to_target()
 	Game.on_respawn()
 	respawned.emit()
+
+
+## 출구에 닿았거나 마지막 종을 울려 넘어가는 중인가 (그동안은 멈출 수 없다)
+func is_leaving() -> bool:
+	return _leaving > 0.0 or _ending
 
 
 ## 마지막 종을 울리고 대사가 끝났다: 천천히 어두워진 뒤 끝 화면으로

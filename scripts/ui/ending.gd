@@ -12,7 +12,7 @@ var _rows: Array[PackedStringArray] = []
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	Controls.in_menu = true
 	_rows = [

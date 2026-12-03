@@ -33,7 +33,8 @@ var flash := 0.0           ## 큰 소리 섬광 0..1
 var deaf := 0.0            ## 귀 먹먹함 0..1 (클수록 음파가 작게 퍼진다)
 var ambient := 0.0         ## 바탕 밝기 (비 오는 날)
 var masking := 0.0         ## 빗소리가 적 발소리를 덮는 정도 0..1
-var fade_time := BASE_FADE
+var fade_time := BASE_FADE   ## 윤곽이 꺼지는 시간. 설정의 "잔상 길게"를 따르고, 마지막 종소리처럼 정해 둘 수도 있다.
+var _fade_fixed := false
 var waves: Array[SoundWave] = []
 var listeners: Array[Node] = []   ## 음파가 닿으면 알려 줄 것들 (적, 함정)
 
@@ -59,6 +60,10 @@ func _enter_tree() -> void:
 	current = self
 
 
+func _ready() -> void:
+	Settings.changed.connect(_on_settings_changed)
+
+
 func _exit_tree() -> void:
 	if current == self:
 		current = null
@@ -78,7 +83,7 @@ func setup(level: LevelMap) -> void:
 		_img_power.append(ip)
 		_tex_time.append(ImageTexture.create_from_image(it))
 		_tex_power.append(ImageTexture.create_from_image(ip))
-	fade_time = BASE_FADE * lerpf(1.0, Settings.afterimage_scale(), 0.35)
+	_on_settings_changed()
 	var mat := mask.material as ShaderMaterial
 	mat.set_shader_parameter("time_a", _tex_time[0])
 	mat.set_shader_parameter("time_b", _tex_time[1])
@@ -86,7 +91,6 @@ func setup(level: LevelMap) -> void:
 	mat.set_shader_parameter("power_b", _tex_power[1])
 	mat.set_shader_parameter("grid_size", Vector2(map.width, map.height))
 	mat.set_shader_parameter("cell_px", float(LevelMap.TILE))
-	mat.set_shader_parameter("fade_time", fade_time)
 	mat.set_shader_parameter("col_p1", COL_P1)
 	mat.set_shader_parameter("col_p2", COL_P2)
 	mat.set_shader_parameter("col_enemy", COL_ENEMY)
@@ -98,6 +102,17 @@ func setup(level: LevelMap) -> void:
 	mat.set_shader_parameter("solid_tex", _make_solid_texture())
 	_rings.resize(MAX_RINGS)
 	_ring_ch.resize(MAX_RINGS)
+
+
+## 잔상 길이를 정해 둔다 (마지막 종소리). 그 뒤로는 설정을 바꿔도 따르지 않는다.
+func set_fade_time(seconds: float) -> void:
+	fade_time = seconds
+	_fade_fixed = true
+
+
+func _on_settings_changed() -> void:
+	if not _fade_fixed:
+		fade_time = BASE_FADE * lerpf(1.0, Settings.afterimage_scale(), 0.35)
 
 
 ## 벽 칸 표시 (소리 고리를 벽 속에 그리지 않으려고)
@@ -308,6 +323,7 @@ func _update_mask() -> void:
 	mask.resize_to(view + Vector2(VIEW_MARGIN, VIEW_MARGIN) * 2.0)
 	var mat := mask.material as ShaderMaterial
 	mat.set_shader_parameter("now", now)
+	mat.set_shader_parameter("fade_time", fade_time)
 	mat.set_shader_parameter("flash", flash)
 	mat.set_shader_parameter("ambient", ambient)
 	var amount := 0.0

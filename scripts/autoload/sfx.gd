@@ -46,6 +46,13 @@ func _ready() -> void:
 	_tinnitus.bus = "UI"
 	add_child(_tinnitus)
 	Settings.apply()
+	# 창을 닫을 때도 소리를 먼저 멈추고 끝낸다
+	get_tree().set_auto_accept_quit(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
 
 
 func _setup_buses() -> void:

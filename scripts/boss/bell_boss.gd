@@ -481,7 +481,7 @@ func _ring_last(_by: Player) -> void:
 	Sfx.play("temple_bell", 3.0, 1.0, "SFX")
 	var vision := SoundVision.current
 	if vision:
-		vision.fade_time = 6.0
+		vision.set_fade_time(6.0)
 		vision.emit(center(), SoundVision.Ch.ENV, 90.0, 1.3)
 		vision.flash = 0.6
 	Fx.shake(3.0)

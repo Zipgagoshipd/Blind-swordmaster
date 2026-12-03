@@ -13,7 +13,7 @@ config_version=5
 config/name="청검"
 config/description="앞을 못 보는 검객이 소리로 길을 찾는 횡스크롤 액션"
 config/version="0.1.0"
-run/main_scene="res://scenes/stage/stage.tscn"
+run/main_scene="res://scenes/ui/title.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Cheonggeom"
 config/features=PackedStringArray("4.7", "GL Compatibility")
@@ -31,6 +31,7 @@ Settings="*res://scripts/autoload/settings.gd"
 Controls="*res://scripts/autoload/controls.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 Fx="*res://scripts/autoload/fx.gd"
+SteamManager="*res://scripts/autoload/steam_manager.gd"
 Game="*res://scripts/autoload/game.gd"
 
 [display]

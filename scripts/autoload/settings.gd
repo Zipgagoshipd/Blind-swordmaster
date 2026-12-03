@@ -21,8 +21,19 @@ func _ready() -> void:
 	apply()
 
 
+## F11: 전체 화면 켜고 끄기 (어디서든)
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).physical_keycode == KEY_F11:
+		set_fullscreen(not fullscreen)
+		save_settings()
+		get_viewport().set_input_as_handled()
+
+
 func load_settings() -> void:
 	if not FileAccess.file_exists(PATH):
+		# 스팀 덱에서 처음 켜면 전체 화면으로
+		fullscreen = OS.get_environment("SteamDeck") == "1"
 		return
 	var f := FileAccess.open(PATH, FileAccess.READ)
 	if f == null:

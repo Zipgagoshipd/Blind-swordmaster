@@ -29,6 +29,11 @@ static func load_file(path: String) -> LevelMap:
 		rows.append(row)
 	while not rows.is_empty() and rows[rows.size() - 1].strip_edges() == "":
 		rows.remove_at(rows.size() - 1)
+	return from_rows(rows)
+
+
+## 코드 안에 적어 둔 작은 맵 (처음 화면 같은 곳)
+static func from_rows(rows: PackedStringArray) -> LevelMap:
 	var m := LevelMap.new()
 	m._parse(rows)
 	return m
