@@ -201,7 +201,7 @@ func _spawn_boss() -> void:
 	entities.add_child(boss)
 
 
-## 비와 바탕 소리
+## 비나 바람에 떠도는 것들, 바탕 소리
 func _setup_weather() -> void:
 	if data.bed_sound != "":
 		add_child(Sfx.make_bed(data.bed_sound, data.bed_db))
@@ -213,6 +213,10 @@ func _setup_weather() -> void:
 		add_child(layer)
 		var rain := RainLayer.new()
 		layer.add_child(rain)
+	else:
+		var drift := DriftLayer.new()
+		add_child(drift)
+		drift.setup(data.theme)
 
 
 ## 일시정지 메뉴 (멈춘 동안에도 돌아가는 층)
