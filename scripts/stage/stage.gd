@@ -2,6 +2,9 @@ class_name Stage
 extends Node2D
 ## 스테이지 한 판: 맵을 읽어 지형을 만들고 플레이어와 적, 장승, 환경 소리를 세운다.
 ## 모두 쓰러지면 마지막 장승에서 다시 시작한다. 죽인 적은 되살아나지 않는다.
+## 출구(솟대)에 닿으면 다음 마당으로, 종루에서는 종을 울리면 끝난다.
+
+signal respawned   ## 모두 쓰러졌다가 장승 앞에서 다시 일어났다 (보스가 처음 상태로 돌아간다)
 
 const TILE := LevelMap.TILE
 const SWORDSMAN_SCENE := preload("res://scenes/player/swordsman.tscn")
@@ -18,7 +21,11 @@ const ENEMY_SCENES := {
 	"d": preload("res://scenes/enemy/drum_yokai.tscn"),
 }
 
+const HINT_CODES := "123456789"
 const RESPAWN_DELAY := 1.8
+const LEAVE_TIME := 1.1         ## 출구에 닿은 뒤 화면이 어두워지는 시간
+const RAIN_AMBIENT := 0.05      ## 비 오는 날 늘 보이는 윤곽 밝기
+const RAIN_MASKING := 0.75      ## 빗소리가 적 발소리를 덮는 정도
 const REVIVE_TIME := 1.5        ## 동료 곁에서 막기를 누르고 있어야 하는 시간
 const REVIVE_RANGE := 30.0
 const APART_X := 260.0          ## 둘이 이보다 멀어지면 뒤처진 쪽을 데려온다 (화면 안에 둘 다 들어오게)
@@ -38,8 +45,11 @@ var respawn_point := Vector2.ZERO
 var goal_point := Vector2.ZERO  ## 스테이지의 목적지 (출구 X, 없으면 맵 오른쪽 끝)
 var killed := {}                ## 죽인 적의 spawn_id
 var _alive := {}                ## spawn_id → 살아 있는 적
+var boss: BellBoss
 var _respawn_timer := 0.0
 var _fade_in := 0.0
+var _leaving := 0.0
+var _ending := false            ## 마지막 종을 울려 끝 화면으로 가는 중
 
 @onready var backdrop: Node2D = $Backdrop
 @onready var terrain: TileMapLayer = $Terrain
@@ -73,12 +83,23 @@ func _ready() -> void:
 	_build_level()
 	_spawn_ambient()
 	_spawn_spikes()
+	_spawn_hints()
+	_spawn_exit()
 	_spawn_checkpoints()
 	_spawn_players()
 	_spawn_enemies()
+	_spawn_boss()
+	_setup_weather()
 	camera.setup(self, map)
 	Controls.join_requested.connect(_on_join_requested)
 	Game.on_stage_ready(self)
+	# 어둠 속에서 천천히 밝아지며 마당 이름과 혼잣말
+	hud.fade = 1.0
+	_fade_in = 0.9
+	if Game.resume_checkpoint < 0:
+		hud.show_title(data.chapter, data.title)
+		if data.intro_line != "":
+			hud.say(data.intro_line, SoundVision.COL_P1, 4.0, 1.6)
 
 
 func _build_level() -> void:
@@ -89,6 +110,7 @@ func _build_level() -> void:
 	LevelBuilder.paint_platforms(platforms, map)
 	LevelBuilder.build_collision(collision, map)
 	LevelBuilder.build_platforms(platform_body, map)
+	LevelBuilder.place_props(backdrop, map, data.theme)
 	var starts := map.entities_with("P")
 	if not starts.is_empty():
 		start_cell = starts[0]["cell"]
@@ -122,6 +144,51 @@ func _spawn_spikes() -> void:
 		sp.cell = c
 		sp.position = map.cell_center(c)
 		entities.add_child(sp)
+
+
+## 바위 글씨 비석 (맵의 숫자 1~9)
+func _spawn_hints() -> void:
+	for e in map.entities:
+		var code: String = e["code"]
+		var k := HINT_CODES.find(code)
+		if k < 0 or k >= data.hints.size():
+			continue
+		var stone := HintStone.new()
+		stone.text = data.hints[k]
+		stone.position = map.cell_feet(e["cell"])
+		entities.add_child(stone)
+
+
+## 출구 솟대
+func _spawn_exit() -> void:
+	for e in map.entities_with("X"):
+		var gate := ExitGate.new()
+		gate.position = map.cell_feet(e["cell"])
+		entities.add_child(gate)
+
+
+## 종루의 범종 (맵의 @ 가 종이 매달린 자리)
+func _spawn_boss() -> void:
+	var spots := map.entities_with("@")
+	if spots.is_empty():
+		return
+	boss = BellBoss.new()
+	boss.hang_cell = spots[0]["cell"]
+	entities.add_child(boss)
+
+
+## 비와 바탕 소리
+func _setup_weather() -> void:
+	if data.bed_sound != "":
+		add_child(Sfx.make_bed(data.bed_sound, data.bed_db))
+	if data.rain:
+		vision.ambient = RAIN_AMBIENT
+		vision.masking = RAIN_MASKING
+		var layer := CanvasLayer.new()
+		layer.layer = 2
+		add_child(layer)
+		var rain := RainLayer.new()
+		layer.add_child(rain)
 
 
 func _spawn_checkpoints() -> void:
@@ -281,8 +348,23 @@ func _spawn_enemies(only_off_screen := false) -> void:
 		var enemy: Enemy = ENEMY_SCENES[lower].instantiate()
 		enemy.spawn_id = my_id
 		enemy.position = pos
+		_apply_post(enemy, e["cell"])
 		entities.add_child(enemy)
 		_alive[my_id] = enemy
+
+
+## 적 바로 옆 칸에 < 나 > 가 있으면 그쪽을 보고 제자리에 선 보초다.
+func _apply_post(enemy: Enemy, cell: Vector2i) -> void:
+	for e in map.entities:
+		var c: Vector2i = e["cell"]
+		if c.y != cell.y or absi(c.x - cell.x) != 1:
+			continue
+		if e["code"] == ">":
+			enemy.facing = 1
+			enemy.patrol_range = 0.0
+		elif e["code"] == "<":
+			enemy.facing = -1
+			enemy.patrol_range = 0.0
 
 
 func on_enemy_killed(e: Enemy, quiet: bool) -> void:
@@ -325,6 +407,23 @@ func _respawn_all() -> void:
 			(e as Enemy).reset_to_home()
 	camera.snap_to_target()
 	Game.on_respawn()
+	respawned.emit()
+
+
+## 마지막 종을 울리고 대사가 끝났다: 천천히 어두워진 뒤 끝 화면으로
+func finish_with_fade() -> void:
+	_ending = true
+	_leaving = LEAVE_TIME * 2.0
+
+
+## 출구에 닿았다: 어두워진 뒤 다음 마당으로
+func clear_stage() -> void:
+	if _leaving > 0.0:
+		return
+	_leaving = LEAVE_TIME
+	for p in players:
+		p.control_lock = LEAVE_TIME + 1.0
+	Sfx.play("checkpoint_bell", -10.0, 0.8, "SFX")
 
 
 func _physics_process(delta: float) -> void:
@@ -339,8 +438,18 @@ func _physics_process(delta: float) -> void:
 	_update_fade(delta)
 
 
-## 모두 쓰러지면 어두워졌다가 장승 앞에서 다시 밝아진다.
+## 모두 쓰러지면 어두워졌다가 장승 앞에서 다시 밝아진다. 출구에 닿아도 어두워진다.
 func _update_fade(delta: float) -> void:
+	if _leaving > 0.0:
+		_leaving -= delta
+		var total := LEAVE_TIME * (2.0 if _ending else 1.0)
+		hud.fade = clampf(1.0 - _leaving / total, 0.0, 1.0)
+		if _leaving <= 0.0:
+			if _ending:
+				Game.finish_game()
+			else:
+				Game.on_stage_cleared()
+		return
 	if _respawn_timer > 0.0:
 		_respawn_timer -= delta
 		hud.fade = clampf(1.0 - (_respawn_timer - 0.2) / 0.6, 0.0, 1.0)
@@ -349,7 +458,7 @@ func _update_fade(delta: float) -> void:
 			_fade_in = 0.6
 	elif _fade_in > 0.0:
 		_fade_in = maxf(0.0, _fade_in - delta)
-		hud.fade = _fade_in / 0.6
+		hud.fade = minf(_fade_in / 0.6, 1.0)
 
 
 # ---------------------------------------------------------------- 지형 질문

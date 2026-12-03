@@ -56,6 +56,7 @@ var _state_time := 0.0
 var _cooldown := 0.0
 var _pause := 0.0
 var _patrol_dir := -1
+var _on_post := true          ## 제자리 보초가 제자리에서 처음 방향을 보고 있나
 var _blocked := false
 var _lost := 0.0
 var _look_turn := 0.0
@@ -198,7 +199,10 @@ func _halt(delta: float) -> void:
 
 ## 평온: 정해진 범위를 오가며 끝에서 잠깐 쉰다.
 func _calm(delta: float) -> void:
-	if _pause > 0.0 or patrol_range <= 0.0:
+	if patrol_range <= 0.0:
+		_stand_guard(delta)
+		return
+	if _pause > 0.0:
 		_pause -= delta
 		_halt(delta)
 		return
@@ -207,6 +211,21 @@ func _calm(delta: float) -> void:
 	if arrived or _blocked:
 		_patrol_dir = -_patrol_dir
 		_pause = randf_range(1.0, 2.4)
+
+
+## 제자리 보초: 자리를 떴으면 돌아가서 처음 보던 쪽을 본다.
+func _stand_guard(delta: float) -> void:
+	if _pause > 0.0:
+		_pause -= delta
+		_halt(delta)
+	elif absf(global_position.x - home.x) > 4.0 and not _blocked:
+		_walk_toward(home.x, walk_speed, delta, false)
+		_on_post = false
+	else:
+		_halt(delta)
+		if not _on_post:
+			_on_post = true
+			facing = _patrol_dir
 
 
 ## 의심: 소리 난 곳으로 걸어가서 두리번거리다가 돌아간다.

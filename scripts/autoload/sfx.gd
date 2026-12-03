@@ -122,6 +122,17 @@ func make_loop(sound_name: String, volume_db := 0.0) -> AudioStreamPlayer2D:
 	return p
 
 
+## 계속 깔리는 바탕 소리 (비, 바람). 위치 없이 들리고 귀가 먹먹하면 같이 먹먹해진다.
+func make_bed(sound_name: String, volume_db := 0.0) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream(sound_name)
+	p.bus = "SFX"
+	p.volume_db = volume_db
+	p.autoplay = true
+	p.add_to_group("sfx_loop")
+	return p
+
+
 ## 모든 소리를 멈춘다 (게임을 끝낼 때 재생 중인 소리가 남지 않게).
 func stop_all() -> void:
 	for p in _pool2d:
@@ -130,7 +141,7 @@ func stop_all() -> void:
 		p.stop()
 	_tinnitus.stop()
 	for n in get_tree().get_nodes_in_group("sfx_loop"):
-		(n as AudioStreamPlayer2D).stop()
+		n.call("stop")
 
 
 ## 소리를 멈추고 잠깐 기다렸다가 끝낸다 (오디오 쪽이 정리할 틈을 준다).

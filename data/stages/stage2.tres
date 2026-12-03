@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/stage/stage_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+title = "비 오는 마을"
+chapter = "둘째 마당"
+map_path = "res://levels/stage2.txt"
+theme = "village"
+intro_line = "빗소리에 발소리가 묻힌다. 놈들 것도."
+rain = true
+bed_sound = "rain_loop"
+bed_db = -11.0
+hints = Array[String](["맨발로 걷는 자는 소리가 없다", "천둥이 치면 온 마을이 드러난다", "물 떨어지는 소리를 따라 지붕을 건너라"])

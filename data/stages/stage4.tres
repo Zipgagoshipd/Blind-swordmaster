@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/stage/stage_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+title = "종루"
+chapter = "마지막 마당"
+map_path = "res://levels/stage4.txt"
+theme = "tower"
+intro_line = "저 종이 울 때마다 산 아래에 역병이 돈다 했다."
+bed_sound = "wind_loop"
+bed_db = -13.0
+hints = Array[String](["종이 땅에 내려앉거든 쳐라", "흔들리는 종은 막아 세울 수 있다  {block}"])

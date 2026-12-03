@@ -404,13 +404,14 @@ func front_rect(reach: float, height: float, behind := 4.0) -> Rect2:
 ## 사각형에 걸린 적을 친다. 이미 친 적은 already 에 적어 두어 한 번만 맞힌다.
 func hit_enemies(rect: Rect2, damage: int, kind: String, already: Dictionary) -> int:
 	var count := 0
+	# 적 무리에는 보통 적(Enemy)과 보스가 섞여 있다. 둘 다 is_hittable/hurt_rect/receive_hit 를 갖는다.
 	for n in get_tree().get_nodes_in_group("enemies"):
-		var e := n as Enemy
-		if e == null or already.has(e) or not e.is_hittable():
+		if already.has(n) or not n.has_method("receive_hit") or not n.call("is_hittable"):
 			continue
-		if rect.intersects(e.hurt_rect()):
-			already[e] = true
-			if e.receive_hit(self, damage, kind):
+		var r: Rect2 = n.call("hurt_rect")
+		if rect.intersects(r):
+			already[n] = true
+			if n.call("receive_hit", self, damage, kind):
 				count += 1
 	return count
 
@@ -426,6 +427,7 @@ func receive_attack(attacker: Node2D, damage: int, from_pos: Vector2) -> Defense
 		_parry_cool = 0.0
 		_flash = 0.25
 		on_parry(attacker)
+		Game.on_parry()
 		return Defense.PARRIED
 	if facing_it and blocking:
 		on_block(attacker)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/stage/stage_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+title = "폐사찰 경내"
+chapter = "셋째 마당"
+map_path = "res://levels/stage3.txt"
+theme = "temple"
+intro_line = "같은 소리가 두 번 나면, 하나는 거짓이다."
+hints = Array[String](["박자가 어긋난 발소리는 사람 것이 아니다", "북이 울면 귀가 먹는다. 북채가 내려올 때 막아라", "풍경 소리는 거짓말을 하지 않는다"])

@@ -4,6 +4,7 @@ extends Node
 ##   hold 는 "키@시작-끝" 목록 (물리 프레임 기준), at 은 시작 칸, boom 은 큰 소리를 낼 프레임
 ##   map=res://tests/arena.txt 로 다른 맵, enemy=b@14,10:-1 로 적을 세울 수 있다 (글자@칸:방향)
 ##   down=1@90 은 90프레임에 2P(1)를 쓰러뜨린다
+##   scene=res://scenes/ui/ending.tscn 처럼 스테이지 말고 다른 장면을 띄울 수도 있다
 
 const STAGE_SCENE := "res://scenes/stage/stage.tscn"
 
@@ -16,6 +17,7 @@ var _boom := -1
 var _map := ""
 var _enemies: Array[String] = []
 var _downs: Array[Vector2i] = []   ## (플레이어 번호, 프레임)
+var _scene := ""
 
 
 func _ready() -> void:
@@ -48,11 +50,16 @@ func _ready() -> void:
 				_map = kv[1]
 			"enemy":
 				_enemies.assign(kv[1].split(";"))
+			"scene":
+				_scene = kv[1]
 			"down":
 				for item in kv[1].split(","):
 					var parts := item.split("@")
 					_downs.append(Vector2i(int(parts[0]), int(parts[1])))
 	DirAccess.make_dir_recursive_absolute(_out)
+	if _scene != "":
+		add_child(load(_scene).instantiate())
+		return
 	var stage: Stage = load(STAGE_SCENE).instantiate()
 	if _map != "":
 		var data := StageData.new()

@@ -137,3 +137,92 @@ static func _add_rect(body: StaticBody2D, r: Rect2) -> CollisionShape2D:
 	shape.position = r.position + r.size * 0.5
 	body.add_child(shape)
 	return shape
+
+
+## 배경 소품 간격 (칸). 대숲은 빽빽하게, 마을과 절은 듬성듬성.
+const PROP_GAP := {
+	"bamboo": Vector2i(3, 6),
+	"village": Vector2i(7, 12),
+	"temple": Vector2i(7, 12),
+	"tower": Vector2i(6, 10),
+}
+const PROP_FRAMES := 4
+const PROP_SIZE := Vector2i(64, 96)
+
+
+## 땅 위에 배경 소품(대나무, 초가, 석등...)을 세운다. 지형보다 뒤에 그려져서 소리가 닿을 때만 보인다.
+## 같은 맵이면 늘 같은 자리에 선다.
+static func place_props(root: Node2D, map: LevelMap, theme: String) -> void:
+	for child in root.get_children():
+		child.queue_free()
+	var path := "res://assets/sprites/backdrop_%s.png" % theme
+	if not ResourceLoader.exists(path):
+		return
+	var tex: Texture2D = load(path)
+	var heights := _prop_heights(tex)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d:%d" % [theme, map.width, map.height])
+	var gap: Vector2i = PROP_GAP.get(theme, Vector2i(6, 10))
+	# 물체(장승, 비석, 출구, 적) 바로 뒤에는 세우지 않는다
+	var busy := {}
+	for e in map.entities:
+		var c: Vector2i = e["cell"]
+		for dx in range(-1, 2):
+			busy[Vector2i(c.x + dx, c.y)] = true
+	for y in range(1, map.height - 1):
+		var x := rng.randi_range(0, gap.x)
+		while x < map.width:
+			if _is_floor(map, x, y) and not busy.has(Vector2i(x, y)):
+				var frame := rng.randi_range(0, PROP_FRAMES - 1)
+				# 위가 낮으면 더 작은 소품으로 바꿔 본다
+				var room := _headroom(map, x, y)
+				if heights[frame] > room * LevelMap.TILE:
+					frame = _shortest_fitting(heights, room * LevelMap.TILE)
+				if frame >= 0:
+					var s := Sprite2D.new()
+					s.texture = tex
+					s.hframes = PROP_FRAMES
+					s.frame = frame
+					s.centered = false
+					s.offset = Vector2(-PROP_SIZE.x * 0.5, -PROP_SIZE.y)
+					s.position = map.cell_feet(Vector2i(x, y))
+					s.flip_h = rng.randf() < 0.5
+					root.add_child(s)
+				x += rng.randi_range(gap.x, gap.y)
+			else:
+				x += 1
+
+
+## 소품마다 실제로 그려진 높이 (픽셀)
+static func _prop_heights(tex: Texture2D) -> Array[int]:
+	var img := tex.get_image()
+	var out: Array[int] = []
+	for k in PROP_FRAMES:
+		var region := img.get_region(Rect2i(k * PROP_SIZE.x, 0, PROP_SIZE.x, PROP_SIZE.y))
+		var used := region.get_used_rect()
+		out.append(PROP_SIZE.y - used.position.y)
+	return out
+
+
+static func _shortest_fitting(heights: Array[int], limit: int) -> int:
+	var best := -1
+	for k in heights.size():
+		if heights[k] <= limit and (best < 0 or heights[k] < heights[best]):
+			best = k
+	return best
+
+
+## 서 있을 수 있는 칸: 비었고 바로 아래가 땅
+static func _is_floor(map: LevelMap, x: int, y: int) -> bool:
+	return not map.is_solid(x, y) and not map.is_oneway(x, y) and map.is_solid(x, y + 1) \
+		and map.is_solid(x - 1, y + 1) and map.is_solid(x + 1, y + 1)
+
+
+## 그 칸 위로 비어 있는 칸 수 (소품이 천장을 뚫지 않게)
+static func _headroom(map: LevelMap, x: int, y: int) -> int:
+	var n := 0
+	var yy := y
+	while yy >= 0 and not map.is_solid(x, yy) and not map.is_solid(x - 1, yy) and not map.is_solid(x + 1, yy):
+		n += 1
+		yy -= 1
+	return n
