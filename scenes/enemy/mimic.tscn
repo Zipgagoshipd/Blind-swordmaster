@@ -29,6 +29,6 @@ shape = SubResource("RectangleShape2D_body")
 [node name="Sprite" type="Sprite2D" parent="."]
 visible = false
 texture = ExtResource("2_sheet")
-offset = Vector2(0, -16)
-hframes = 6
+offset = Vector2(0, -24)
+hframes = 8
 vframes = 8

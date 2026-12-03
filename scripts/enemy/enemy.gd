@@ -103,14 +103,14 @@ func _exit_tree() -> void:
 ## 행 번호는 tools/gen_enemies.py 와 같아야 한다.
 func animation_table() -> Dictionary:
 	return {
-		"idle": {"row": 0, "frames": 4, "fps": 4.0, "loop": true},
-		"walk": {"row": 1, "frames": 6, "fps": 8.0, "loop": true},
-		"run": {"row": 2, "frames": 6, "fps": 12.0, "loop": true},
-		"windup": {"row": 3, "frames": 3, "fps": 8.0, "loop": false},
-		"attack": {"row": 4, "frames": 4, "fps": 18.0, "loop": false},
-		"stagger": {"row": 5, "frames": 3, "fps": 6.0, "loop": true},
+		"idle": {"row": 0, "frames": 6, "fps": 6.0, "loop": true},
+		"walk": {"row": 1, "frames": 8, "fps": 10.0, "loop": true},
+		"run": {"row": 2, "frames": 8, "fps": 14.0, "loop": true},
+		"windup": {"row": 3, "frames": 4, "fps": 10.0, "loop": false},
+		"attack": {"row": 4, "frames": 5, "fps": 20.0, "loop": false},
+		"stagger": {"row": 5, "frames": 4, "fps": 8.0, "loop": true},
 		"hurt": {"row": 6, "frames": 2, "fps": 8.0, "loop": false},
-		"die": {"row": 7, "frames": 4, "fps": 8.0, "loop": false},
+		"die": {"row": 7, "frames": 5, "fps": 9.0, "loop": false},
 	}
 
 
