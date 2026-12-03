@@ -54,9 +54,9 @@ var _fade_in := 0.0
 var _leaving := 0.0
 var _ending := false            ## 마지막 종을 울려 끝 화면으로 가는 중
 
+@onready var far: FarLayers = $Far
 @onready var backdrop: Node2D = $Backdrop
-@onready var terrain: TileMapLayer = $Terrain
-@onready var platforms: TileMapLayer = $Platforms
+@onready var terrain: InkTerrain = $Terrain
 @onready var collision: StaticBody2D = $Collision
 @onready var platform_body: StaticBody2D = $PlatformBody
 @onready var entities: Node2D = $Entities
@@ -105,11 +105,7 @@ func _ready() -> void:
 
 
 func _build_level() -> void:
-	var ts := LevelBuilder.make_tileset(data.theme)
-	terrain.tile_set = ts
-	platforms.tile_set = ts
-	LevelBuilder.paint_terrain(terrain, map)
-	LevelBuilder.paint_platforms(platforms, map)
+	terrain.setup(map, data.theme)
 	LevelBuilder.build_collision(collision, map)
 	LevelBuilder.build_platforms(platform_body, map)
 	LevelBuilder.place_props(backdrop, map, data.theme)
@@ -117,6 +113,7 @@ func _build_level() -> void:
 	if not starts.is_empty():
 		start_cell = starts[0]["cell"]
 	respawn_point = map.cell_feet(start_cell)
+	far.setup(data.theme, respawn_point + Vector2(0.0, camera.vertical_offset))
 	var goals := map.entities_with("X")
 	if goals.is_empty():
 		goals = map.entities_with("@")

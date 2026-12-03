@@ -58,7 +58,8 @@ var _ui: Control
 var _fade: ColorRect
 
 @onready var vision: SoundVision = $Vision
-@onready var terrain: TileMapLayer = $Terrain
+@onready var terrain: InkTerrain = $Terrain
+@onready var far: FarLayers = $Far
 @onready var backdrop: Node2D = $Backdrop
 @onready var props: Node2D = $Props
 @onready var ui_layer: CanvasLayer = $UiLayer
@@ -69,8 +70,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	map = LevelMap.from_rows(PackedStringArray(MAP_ROWS))
 	vision.setup(map)
-	terrain.tile_set = LevelBuilder.make_tileset("bamboo")
-	LevelBuilder.paint_terrain(terrain, map)
+	terrain.setup(map, "bamboo")
+	far.setup("bamboo", Vector2(160, 90))
 	_place_props()
 	_make_logo()
 	_make_hero()

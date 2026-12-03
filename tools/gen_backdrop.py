@@ -1,279 +1,188 @@
-"""배경 소품 생성기: 테마마다 64x96 칸 4개짜리 한 줄 시트.
+"""배경 소품 생성기: 테마마다 64x96 칸 4개짜리 한 줄 시트. 아랫단이 땅에 닿는다.
 
-대숲(대나무), 마을(초가, 장독대, 울타리, 감나무), 절(석등, 석탑, 소나무, 담장),
-종루(기둥, 창살, 등롱, 밧줄 더미).
-지형보다 어둡게(먹선 130) 그려서 소리가 지나갈 때 뒤쪽 풍경처럼 희미하게 드러난다.
+대숲(대나무 무리, 바위와 풀), 마을(초가, 장독대, 싸리 울타리, 감나무),
+절(석등, 석탑, 소나무, 기와 얹은 담), 종루(기둥과 공포, 띠살 창, 청사초롱, 사려 둔 밧줄).
+지형보다 어둡게(바깥 윤곽 130) 눌러 그려서 소리가 지나갈 때 뒤쪽 풍경처럼 드러난다.
+같은 그림 조각을 먼 배경(gen_far.py)과 같이 쓴다 (tools/scenery.py).
 
 실행: python3 tools/gen_backdrop.py [미리보기 폴더]
 """
-import math
-
-from art_common import Layered, out_path, preview, rng_for, sheet
+from art_common import out_path, preview, rng_for, sheet
+from scene import Mat, Scene
+import scenery as sn
 
 W, H = 64, 96
-INK_BG = 130    # 배경 먹선 (지형 255 보다 흐리게)
-MID_BG = 85
-DIM_BG = 55
-FILL_BG = 16
+GROUND = 96
+LEVEL = 130    # 배경 바깥 윤곽 밝기 (지형 255 보다 흐리게)
 
 
 def new():
-    return Layered(W, H)
-
-
-def done(L):
-    return L.render(fill=FILL_BG, ink=INK_BG)
+    return Scene(W, H)
 
 
 # ---------------------------------------------------------------- 대숲
 
-def stalk(L, x, top, lean, rng, width=3):
-    """대나무 줄기 하나: 마디마다 가로 금, 끝에 잎."""
-    pts = []
-    for y in range(top, H):
-        t = (H - y) / float(H - top)
-        pts.append((x + lean * t * t, y))
-    L.limb_path(pts, width)
-    y = H - rng.randint(8, 14)
-    while y > top + 6:
-        t = (H - y) / float(H - top)
-        cx = x + lean * t * t
-        L.detail([(cx - 1, y), (cx + width - 2, y)], value=MID_BG)
-        # 마디에서 뻗은 잔가지와 잎
-        if rng.random() < 0.35 and y < H - 30:
-            d = rng.choice((-1, 1))
-            L.prop([(cx, y), (cx + d * 6, y - 4)], value=DIM_BG)
-            L.prop([(cx + d * 6, y - 4), (cx + d * 11, y - 3)], value=MID_BG)
-        y -= rng.randint(11, 16)
-    tx = x + lean
-    for k in range(4):
-        d = -1 if k % 2 == 0 else 1
-        ly = top + 2 + k * 4
-        L.prop([(tx, ly), (tx + d * (7 + k), ly + 3)], value=MID_BG)
-
-
-def bamboo_grove(seed, count):
-    L = new()
-    rng = rng_for("bamboo", seed)
-    xs = sorted(rng.sample(range(10, 54), count))
+def bamboo_group(seed, stalks):
+    """대나무 무리: 굵기와 기울기가 다른 줄기 몇 대. 꼭대기는 그림 위로 잘려 나간다."""
+    rng = rng_for("backdrop", "bamboo", seed)
+    sc = new()
+    xs = sorted(rng.sample(range(10, 54, 5), stalks))
+    for k, x in enumerate(xs):
+        width = rng.choice((3, 4, 4, 5))
+        sn.bamboo(sc, rng, x, GROUND, rng.uniform(-30, -6), width, rng.uniform(-7, 7),
+                  leafy=1.0, leaf_size=1.35, node_lum=190, twig_lum=165)
+    # 밑동에 풀
+    grass = sc.part(sn.LEAF)
     for x in xs:
-        stalk(L, x, rng.randint(4, 30), rng.randint(-6, 6), rng, width=rng.choice((2, 3, 3)))
-    # 밑동 풀
-    for _ in range(10):
-        gx = rng.randint(4, 60)
-        L.prop([(gx, H - 1), (gx + rng.randint(-3, 3), H - rng.randint(3, 7))], value=DIM_BG)
-    return done(L)
+        for d in (-1, 1):
+            sc.poly(grass, [(x + d * 2, GROUND), (x + d * 5, GROUND - rng.uniform(4, 7)), (x + d * 4, GROUND)])
+    return sc.render(LEVEL)
 
 
-def rocks():
-    L = new()
-    rng = rng_for("rocks")
-    L.poly([(8, 95), (12, 80), (22, 74), (34, 76), (40, 86), (42, 95)])
-    L.poly([(36, 95), (40, 84), (50, 82), (58, 88), (60, 95)])
-    L.detail([(16, 84), (24, 80), (30, 82)], value=MID_BG)
-    L.detail([(44, 90), (50, 87)], value=DIM_BG)
-    for _ in range(8):
-        gx = rng.randint(2, 62)
-        L.prop([(gx, H - 1), (gx + rng.randint(-2, 2), H - rng.randint(3, 8))], value=DIM_BG)
-    stalk(L, 54, 30, 4, rng, width=2)
-    return done(L)
+def rocks_and_ferns():
+    """낮은 바위 둘과 고사리: 천장이 낮은 자리에 서는 작은 소품."""
+    rng = rng_for("backdrop", "bamboo", "rocks")
+    sc = new()
+    big = sc.part(sn.STONE)
+    sc.poly(big, [(10, GROUND), (13, GROUND - 12), (22, GROUND - 18), (33, GROUND - 15), (38, GROUND - 6), (40, GROUND)])
+    sc.line([(20, GROUND - 16), (24, GROUND - 9), (23, GROUND - 3)], 150, clip=big)
+    sc.line([(31, GROUND - 13), (34, GROUND - 7)], 120, clip=big)
+    small = sc.part(sn.STONE)
+    sc.poly(small, [(36, GROUND), (39, GROUND - 7), (46, GROUND - 9), (51, GROUND - 4), (52, GROUND)])
+    fern = sc.part(sn.LEAF)
+    for base, ang, ln in ((8, -2.4, 14), (9, -1.9, 16), (49, -1.1, 13), (51, -0.6, 12)):
+        sn.leaves(sc, rng, fern, base, GROUND - 1, -1 if ang < -1.57 else 1, 3, 1.4)
+    return sc.render(LEVEL)
 
 
 # ---------------------------------------------------------------- 마을
 
 def thatched_house():
-    L = new()
-    # 초가 지붕: 둥근 볏짚 더미
-    L.ellipse(2, 46, 62, 74)
-    L.rect(6, 60, 58, 66)
-    # 벽과 기둥
-    L.rect(9, 66, 55, 95)
-    for x in (9, 31, 54):
-        L.detail([(x, 67), (x, 95)], value=MID_BG)
-    # 창호지 문: 살 무늬
-    for x0 in (14, 37):
-        L.detail([(x0, 72), (x0 + 12, 72), (x0 + 12, 92), (x0, 92), (x0, 72)], value=MID_BG)
-        for k in range(1, 4):
-            L.detail([(x0 + k * 3, 73), (x0 + k * 3, 91)], value=DIM_BG)
-        for k in range(1, 5):
-            L.detail([(x0 + 1, 72 + k * 4), (x0 + 11, 72 + k * 4)], value=DIM_BG)
-    # 지붕 새끼줄
-    for x in range(8, 58, 7):
-        L.detail([(x, 50), (x - 2, 64)], value=DIM_BG)
-    # 툇마루
-    L.prop([(6, 88), (58, 88)], value=MID_BG)
-    return done(L)
+    rng = rng_for("backdrop", "village", "house")
+    sc = new()
+    sn.thatched_house(sc, rng, 9, GROUND, 46, 44)
+    return sc.render(LEVEL)
 
 
 def jar_terrace():
-    L = new()
-    L.rect(4, 86, 60, 95)
-    L.detail([(4, 90), (60, 90)], value=DIM_BG)
-    for cx, w, h in ((14, 9, 18), (32, 11, 22), (50, 8, 15)):
-        top = 86 - h
-        L.ellipse(cx - w, top + 4, cx + w, 86)
-        L.rect(cx - w + 3, top, cx + w - 3, top + 5)
-        L.detail([(cx - w + 2, top + 10), (cx + w - 2, top + 10)], value=MID_BG)
-    return done(L)
+    """장독대: 두 단 돌 위에 크고 작은 옹기."""
+    sc = new()
+    base = sc.part(Mat(30, rim=70, shade=20, inner=150, group="terrace"))
+    sc.rect(base, 4, GROUND - 6, 60, GROUND)
+    sc.rect(base, 8, GROUND - 10, 56, GROUND - 6)
+    for x in (16, 30, 44):
+        sc.line([(x, GROUND - 5), (x, GROUND - 1)], 120, clip=base)
+    for x, w, h in ((15, 14, 17), (44, 13, 15), (29, 18, 23), (54, 8, 9), (8, 8, 8)):
+        sn.onggi(sc, x, GROUND - 10 if 8 < x < 56 else GROUND - 6, w, h)
+    return sc.render(LEVEL)
 
 
-def brush_fence():
-    L = new()
-    rng = rng_for("fence")
-    for x in range(2, 62, 3):
-        top = 64 + rng.randint(-3, 3)
-        L.limb([(x), top], [(x + rng.randint(-1, 1)), 95], 1)
-    L.rect(0, 72, 63, 73)
-    L.rect(0, 85, 63, 86)
-    # 사립문 기둥
-    L.rect(28, 56, 30, 95)
-    L.rect(44, 56, 46, 95)
-    return done(L)
+def fence():
+    rng = rng_for("backdrop", "village", "fence")
+    sc = new()
+    sn.brush_fence(sc, rng, 3, 60, GROUND, 30)
+    # 울타리에 걸친 박 덩굴
+    gourd = sc.part(Mat(50, rim=100, shade=34, inner=170))
+    sc.line([(10, GROUND - 31), (22, GROUND - 34), (36, GROUND - 31), (48, GROUND - 33)], 150)
+    sc.ellipse(gourd, 22, GROUND - 28, 4, 3.5)
+    sc.ellipse(gourd, 22, GROUND - 33, 2.2, 2)
+    leaf = sc.part(sn.LEAF)
+    for x in (14, 30, 42):
+        sc.ellipse(leaf, x, GROUND - 35, 3, 2)
+    return sc.render(LEVEL)
 
 
 def persimmon_tree():
-    L = new()
-    rng = rng_for("persimmon")
-    L.limb_path([(32, 95), (31, 80), (33, 66), (30, 54)], 4)
-
-    def branch(x, y, ang, length, depth):
-        if depth == 0 or length < 4:
-            return
-        x2 = x + math.cos(ang) * length
-        y2 = y - math.sin(ang) * length
-        L.limb([x, y], [x2, y2], 2 if depth > 2 else 1)
-        if depth <= 2 and rng.random() < 0.5:
-            L.prop_px(int(x2), int(y2) + 2, INK_BG)
-            L.prop_px(int(x2) + 1, int(y2) + 2, MID_BG)
-        branch(x2, y2, ang + rng.uniform(0.25, 0.6), length * 0.72, depth - 1)
-        branch(x2, y2, ang - rng.uniform(0.25, 0.6), length * 0.7, depth - 1)
-
-    branch(30, 56, math.pi / 2, 16, 4)
-    branch(32, 72, math.pi * 0.2, 12, 3)
-    branch(31, 76, math.pi * 0.8, 11, 3)
-    return done(L)
+    rng = rng_for("backdrop", "village", "persimmon")
+    sc = new()
+    sn.persimmon(sc, rng, 32, GROUND, 84)
+    return sc.render(LEVEL)
 
 
 # ---------------------------------------------------------------- 절
 
-def stone_lantern():
-    L = new()
-    cx = 32
-    L.rect(cx - 12, 88, cx + 12, 95)       # 받침
-    L.rect(cx - 7, 82, cx + 7, 88)
-    L.rect(cx - 3, 56, cx + 3, 82)        # 기둥
-    L.rect(cx - 9, 50, cx + 9, 56)        # 받침돌
-    L.rect(cx - 7, 36, cx + 7, 50)        # 불집
-    L.poly([(cx - 14, 36), (cx, 26), (cx + 14, 36)])  # 지붕돌
-    L.rect(cx - 2, 20, cx + 2, 26)        # 보주
-    L.detail([(cx - 3, 40), (cx + 3, 40), (cx + 3, 47), (cx - 3, 47), (cx - 3, 40)], value=MID_BG)
-    L.detail([(cx - 10, 91), (cx + 10, 91)], value=DIM_BG)
-    return done(L)
+def lantern():
+    rng = rng_for("backdrop", "temple", "lantern")
+    sc = new()
+    sn.stone_lantern(sc, rng, 32, GROUND, 62)
+    return sc.render(LEVEL)
 
 
-def stone_pagoda():
-    L = new()
-    cx = 32
-    L.rect(cx - 18, 86, cx + 18, 95)
-    y = 86
-    for tier, w in enumerate((14, 11, 8)):
-        body = 12 - tier * 2
-        L.rect(cx - w + 3, y - body, cx + w - 3, y)
-        y -= body
-        L.poly([(cx - w - 3, y), (cx - w + 1, y - 4), (cx + w - 1, y - 4), (cx + w + 3, y)])
-        L.detail([(cx - w - 2, y - 1), (cx + w + 2, y - 1)], value=MID_BG)
-        y -= 4
-    L.rect(cx - 1, y - 12, cx + 1, y)
-    for k in range(3):
-        L.detail([(cx - 3, y - 3 - k * 4), (cx + 3, y - 3 - k * 4)], value=MID_BG)
-    return done(L)
+def pagoda():
+    rng = rng_for("backdrop", "temple", "pagoda")
+    sc = new()
+    sn.stone_pagoda(sc, rng, 32, GROUND, 92, tiers=3)
+    return sc.render(LEVEL)
 
 
 def pine_tree():
-    L = new()
-    rng = rng_for("pine")
-    trunk = [(30, 95), (32, 84), (29, 72), (34, 60), (31, 46), (35, 30)]
-    L.limb_path(trunk, 4)
-    for (x, y), w in (((35, 30), 16), ((31, 46), 20), ((34, 60), 15), ((29, 72), 12)):
-        side = rng.choice((-1, 1))
-        L.ellipse(x - w + side * 6, y - 6, x + w + side * 6, y + 2)
-        for k in range(5):
-            nx = x + side * 6 + rng.randint(-w + 2, w - 2)
-            L.detail([(nx, y - 4), (nx + 2, y - 1)], value=MID_BG)
-    L.detail([(31, 88), (33, 80)], value=DIM_BG)
-    return done(L)
+    rng = rng_for("backdrop", "temple", "pine")
+    sc = new()
+    sn.pine(sc, rng, 40, GROUND, 86, lean=-1)
+    return sc.render(LEVEL)
 
 
 def temple_wall():
-    L = new()
-    L.rect(0, 62, 63, 95)
-    L.poly([(0, 62), (4, 52), (60, 52), (63, 62)])
-    for x in range(2, 62, 5):
-        L.detail([(x, 53), (x, 61)], value=MID_BG)
-    for y in range(68, 95, 8):
-        off = 0 if (y // 8) % 2 == 0 else 6
-        L.detail([(0, y), (63, y)], value=DIM_BG)
-        for x in range(off, 64, 12):
-            L.detail([(x, y), (x, y + 8)], value=DIM_BG)
-    # 무너진 자리
-    L.detail([(40, 62), (46, 70), (52, 64)], value=INK_BG)
-    return done(L)
+    """기와를 얹은 절 담장과 둥근 문."""
+    rng = rng_for("backdrop", "temple", "wall")
+    sc = new()
+    sn.stone_wall(sc, rng, 2, 61, GROUND, 34)
+    gate = sc.part(Mat(6, rim=10, shade=4, inner=200))
+    sc.ellipse(gate, 32, GROUND - 14, 9, 11)
+    sc.rect(gate, 23, GROUND - 14, 41, GROUND)
+    return sc.render(LEVEL)
 
 
 # ---------------------------------------------------------------- 종루
 
-def wood_pillar():
-    L = new()
-    L.rect(26, 16, 37, 95)
-    L.rect(14, 10, 49, 16)       # 창방
-    L.rect(20, 4, 43, 10)        # 공포
-    for x in (16, 24, 32, 40, 47):
-        L.detail([(x, 11), (x, 15)], value=MID_BG)
-    L.detail([(29, 20), (29, 90)], value=DIM_BG)
-    L.detail([(34, 30), (34, 80)], value=DIM_BG)
-    L.rect(22, 90, 41, 95)       # 주춧돌
-    return done(L)
+def pillar():
+    """굵은 기둥과 그 위 공포(받침 나무를 층층이 짠 것), 기둥에 붙은 부적."""
+    sc = new()
+    sn.wooden_post(sc, 32, 0, GROUND, 10)
+    br = sc.part(Mat(30, rim=70, shade=20, inner=160, group="bracket"))
+    for k, w in enumerate((12, 18, 24)):
+        y = 8 + k * 5
+        sc.rect(br, 32 - w, y, 32 + w, y + 3)
+        sc.line([(32 - w + 1, y + 1), (32 + w - 1, y + 1)], 120, clip=br)
+    paper = sc.part(Mat(60, rim=110, shade=40, inner=180))
+    sc.rect(paper, 29, 44, 35, 58)
+    sc.line([(31, 47), (33, 49), (31, 51), (33, 53), (31, 55)], 150, clip=paper)
+    return sc.render(LEVEL)
 
 
-def lattice_window():
-    L = new()
-    L.rect(10, 30, 54, 76)
-    L.detail([(12, 32), (52, 32), (52, 74), (12, 74), (12, 32)], value=INK_BG)
-    for x in range(16, 52, 6):
-        L.detail([(x, 33), (x, 73)], value=MID_BG)
-    for y in range(38, 74, 6):
-        L.detail([(13, y), (51, y)], value=MID_BG)
-    return done(L)
+def window():
+    sc = new()
+    wall = sc.part(Mat(14, rim=30, shade=10, inner=140))
+    sc.rect(wall, 4, GROUND - 70, 60, GROUND)
+    sn.lattice_window(sc, 14, GROUND - 60, 36, 34)
+    sn.wooden_post(sc, 6, GROUND - 76, GROUND, 6)
+    sn.wooden_post(sc, 58, GROUND - 76, GROUND, 6)
+    sc.rect(sc.part(sn.WOOD), 2, GROUND - 76, 62, GROUND - 71)
+    return sc.render(LEVEL)
 
 
-def hanging_lantern():
-    L = new()
-    L.prop([(32, 0), (32, 30)], value=MID_BG)
-    L.ellipse(22, 30, 42, 54)
-    L.rect(26, 28, 38, 31)
-    L.rect(26, 53, 38, 56)
-    for x in (27, 32, 37):
-        L.detail([(x, 32), (x, 52)], value=MID_BG)
-    L.prop([(30, 56), (29, 64)], value=DIM_BG)
-    L.prop([(34, 56), (35, 64)], value=DIM_BG)
-    return done(L)
+def lantern_hanging():
+    sc = new()
+    sn.hanging_lantern(sc, 32, 0, 34, 16, 20)
+    return sc.render(LEVEL)
 
 
-def rope_coil():
-    L = new()
-    L.ellipse(12, 78, 52, 95)
-    L.ellipse(18, 70, 46, 86)
-    for k in range(4):
-        L.detail([(16 + k * 2, 86 - k * 3), (48 - k * 2, 86 - k * 3)], value=MID_BG)
-    L.prop([(46, 74), (52, 60), (50, 44)], value=MID_BG)
-    return done(L)
+def rope_and_bucket():
+    sc = new()
+    sn.rope_coil(sc, 22, GROUND, 13)
+    bucket = sc.part(Mat(32, rim=76, shade=20, inner=160))
+    sc.poly(bucket, [(40, GROUND - 14), (56, GROUND - 14), (54, GROUND), (42, GROUND)])
+    for y in (GROUND - 11, GROUND - 4):
+        sc.line([(41, y), (55, y)], 150, clip=bucket)
+    sc.line([(41, GROUND - 14), (44, GROUND - 22), (52, GROUND - 22), (55, GROUND - 14)], 160)
+    return sc.render(LEVEL)
 
 
 THEMES = {
-    "bamboo": lambda: [bamboo_grove(1, 3), bamboo_grove(2, 2), rocks(), bamboo_grove(3, 4)],
-    "village": lambda: [thatched_house(), jar_terrace(), brush_fence(), persimmon_tree()],
-    "temple": lambda: [stone_lantern(), stone_pagoda(), pine_tree(), temple_wall()],
-    "tower": lambda: [wood_pillar(), lattice_window(), hanging_lantern(), rope_coil()],
+    "bamboo": lambda: [bamboo_group(1, 3), bamboo_group(2, 2), rocks_and_ferns(), bamboo_group(3, 4)],
+    "village": lambda: [thatched_house(), jar_terrace(), fence(), persimmon_tree()],
+    "temple": lambda: [lantern(), pagoda(), pine_tree(), temple_wall()],
+    "tower": lambda: [pillar(), window(), lantern_hanging(), rope_and_bucket()],
 }
 
 

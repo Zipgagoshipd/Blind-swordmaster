@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5kbibbj78h25"
-path="res://.godot/imported/tiles_village.png-5f1950128ba57b0bafc21db2f1179ab9.ctex"
+uid="uid://bw3uohog6w2et"
+path="res://.godot/imported/far_temple_1.png-1bbd44767919ae3d20ab43ec9dc10c1e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/tiles_village.png"
-dest_files=["res://.godot/imported/tiles_village.png-5f1950128ba57b0bafc21db2f1179ab9.ctex"]
+source_file="res://assets/sprites/far_temple_1.png"
+dest_files=["res://.godot/imported/far_temple_1.png-1bbd44767919ae3d20ab43ec9dc10c1e.ctex"]
 
 [params]
 

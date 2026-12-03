@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfs1nhap5spwm"
-path="res://.godot/imported/tiles_temple.png-6e8e4fc065c8eea7bffb368fbcc06f64.ctex"
+uid="uid://daw61goanqpfg"
+path="res://.godot/imported/ground_tower.png-708a2646368d289bc6e2abb22a0f449e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/tiles_temple.png"
-dest_files=["res://.godot/imported/tiles_temple.png-6e8e4fc065c8eea7bffb368fbcc06f64.ctex"]
+source_file="res://assets/tiles/ground_tower.png"
+dest_files=["res://.godot/imported/ground_tower.png-708a2646368d289bc6e2abb22a0f449e.ctex"]
 
 [params]
 

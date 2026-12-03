@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqiccje2hu6jl"
-path="res://.godot/imported/tiles_bamboo.png-bbf609ce1517a5ec4afa6c6f30540873.ctex"
+uid="uid://dhmcn3ms7xp71"
+path="res://.godot/imported/ground_temple.png-1194e46bb18870baa58bde1531112d5d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/tiles_bamboo.png"
-dest_files=["res://.godot/imported/tiles_bamboo.png-bbf609ce1517a5ec4afa6c6f30540873.ctex"]
+source_file="res://assets/tiles/ground_temple.png"
+dest_files=["res://.godot/imported/ground_temple.png-1194e46bb18870baa58bde1531112d5d.ctex"]
 
 [params]
 

@@ -1,75 +1,9 @@
 class_name LevelBuilder
 extends RefCounted
-## LevelMap 으로 타일을 칠하고 충돌 상자를 만든다.
-## 충돌은 타일마다 두지 않고 큰 사각형으로 합쳐서 이음새에 걸리지 않게 한다.
+## LevelMap 으로 충돌 상자를 만들고 배경 소품을 세운다. (땅 그림은 InkTerrain 이 그린다)
+## 충돌은 칸마다 두지 않고 큰 사각형으로 합쳐서 이음새에 걸리지 않게 한다.
 
 const TILE := LevelMap.TILE
-const UP := 1
-const RIGHT := 2
-const DOWN := 4
-const LEFT := 8
-
-
-static func make_tileset(theme: String) -> TileSet:
-	var ts := TileSet.new()
-	ts.tile_size = Vector2i(TILE, TILE)
-	var src := TileSetAtlasSource.new()
-	src.texture = load("res://assets/tiles/tiles_%s.png" % theme)
-	src.texture_region_size = Vector2i(TILE, TILE)
-	for row in 3:
-		for col in 16:
-			src.create_tile(Vector2i(col, row))
-	for col in 4:
-		src.create_tile(Vector2i(col, 3))
-	ts.add_source(src, 0)
-	return ts
-
-
-## 땅 타일: 공기와 닿은 면을 비트로 골라 먹선이 바깥에만 생기게 한다.
-static func paint_terrain(layer: TileMapLayer, map: LevelMap) -> void:
-	layer.clear()
-	for y in map.height:
-		for x in map.width:
-			if not map.is_solid(x, y):
-				continue
-			var mask := 0
-			if not _blocks(map, x, y - 1):
-				mask |= UP
-			if not _blocks(map, x + 1, y):
-				mask |= RIGHT
-			if not _blocks(map, x, y + 1):
-				mask |= DOWN
-			if not _blocks(map, x - 1, y):
-				mask |= LEFT
-			var variant := (x * 73 + y * 151) % 3
-			layer.set_cell(Vector2i(x, y), 0, Vector2i(mask, variant))
-
-
-## 맵 가장자리 바깥은 이어진 땅으로 보고 선을 긋지 않는다.
-static func _blocks(map: LevelMap, x: int, y: int) -> bool:
-	if x < 0 or x >= map.width or y >= map.height:
-		return true
-	if y < 0:
-		return map.is_solid(x, 0)
-	return map.is_solid(x, y)
-
-
-static func paint_platforms(layer: TileMapLayer, map: LevelMap) -> void:
-	layer.clear()
-	for y in map.height:
-		for x in map.width:
-			if not map.is_oneway(x, y):
-				continue
-			var left := map.is_oneway(x - 1, y)
-			var right := map.is_oneway(x + 1, y)
-			var kind := 2
-			if not left and not right:
-				kind = 0
-			elif not left:
-				kind = 1
-			elif not right:
-				kind = 3
-			layer.set_cell(Vector2i(x, y), 0, Vector2i(kind, 3))
 
 
 ## 단단한 칸을 큰 사각형으로 묶어 충돌 모양을 만든다. 맵 좌우와 위에는 벽을 둔다.
