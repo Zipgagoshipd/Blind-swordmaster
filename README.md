@@ -49,7 +49,7 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 - `smoke_test` 모든 스크립트 컴파일, 움직임, 소리 시야 (SMOKE OK)
 - `combat_test` 받아치기, 몰래 베기, 발도, 적 넷, 가시, 다시 시작 (COMBAT OK)
 - `coop_test` 2P 참여와 나가기, 방울과 정화, 부활, 데려오기 (COOP OK)
-- `stages_test` 네 마당을 장승과 출구로 넘고 범종 요괴를 쓰러뜨려 끝 화면까지 (STAGES OK)
+- `stages_test` 네 마당을 장승과 출구로 넘고 범종 요괴를 쓰러뜨려 끝 화면까지 (STAGES OK). 뒤에 `-- coop` 을 붙이면 2P 와 함께
 - `menu_test` 처음 화면, 설정, 키 바꾸기, 저장, 멈춤, 이어하기 (MENU OK)
 - `perf_test` 마당마다, 그리고 범종 요괴와 싸우는 동안 게임 코드가 한 프레임에 쓰는 시간 (PERF OK)
 

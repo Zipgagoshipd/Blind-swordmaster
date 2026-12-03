@@ -2,9 +2,11 @@ extends Node
 ## 헤드리스 마당 점검: 새 판 → 네 마당을 차례로 열고 장승과 출구를 밟아 넘어간다.
 ## 종루에서는 범종 요괴와 싸워 쓰러뜨리고, 맑아진 종을 쳐서 끝 화면까지 간다.
 ## 실행: godot --headless --path . res://tests/stages_test.tscn
+## 2인: godot --headless --path . res://tests/stages_test.tscn -- coop (첫 마당에서 2P 가 들어와 끝까지 같이 간다)
 ## 마지막 줄에 "STAGES OK" 가 찍히면 통과.
 
 var _failed := false
+var _coop := false
 
 
 func _ready() -> void:
@@ -14,17 +16,35 @@ func _ready() -> void:
 
 func _run() -> void:
 	await get_tree().process_frame
+	_coop = OS.get_cmdline_user_args().has("coop")
 	# 장면이 바뀌어도 이 노드는 남도록 '지금 장면' 자리에서 비켜 선다
 	get_tree().current_scene = null
 	Game.new_game()
 	for i in 3:
 		await _wait_stage(i)
+		await _second_player(i)
 		await _walk_stage(i)
 	await _wait_stage(3)
+	await _second_player(3)
+	_tower_lead()
 	await _boss_fight()
 	if not _failed:
-		print("STAGES OK")
+		print("STAGES OK" + (" (2인)" if _coop else ""))
 		Sfx.quit_game(0)
+
+
+## 2인일 때: 첫 마당에서 숫자패드 Enter 로 2P 가 들어오고, 다음 마당부터는 같이 시작한다
+func _second_player(index: int) -> void:
+	if not _coop:
+		return
+	var stage := Game.stage
+	if index == 0:
+		_key(KEY_KP_ENTER, true)
+		await _frames(3)
+		_key(KEY_KP_ENTER, false)
+		await _frames(10)
+	_check(stage.players.size() == 2 and stage.players[1] is Miko, "%d번째 마당에 2P 가 없음" % (index + 1))
+	print("  2P 함께: 됨")
 
 
 func _wait_stage(index: int) -> void:
@@ -54,7 +74,11 @@ func _walk_stage(index: int) -> void:
 			stones += 1
 	_check(stones == digits, "바위 글씨 수가 맵과 다름 (%d / %d)" % [stones, digits])
 	_check(stage.backdrop.get_child_count() > 10, "배경 소품이 거의 없음")
-	for cp in stage.checkpoints:
+	# 맵에 적힌 순서가 아니라 시작 쪽(목적지에서 먼 쪽)부터 밟는다. 2인일 때 앞선 쪽이 뒤로 끌려가지 않게.
+	var order := stage.checkpoints.duplicate()
+	order.sort_custom(func(a: Checkpoint, b: Checkpoint) -> bool:
+		return a.global_position.distance_to(stage.goal_point) > b.global_position.distance_to(stage.goal_point))
+	for cp: Checkpoint in order:
 		p.teleport_to(cp.global_position)
 		await _frames(20)
 		_check(cp.active, "장승이 깨어나지 않음 (%d)" % cp.index)
@@ -68,6 +92,17 @@ func _walk_stage(index: int) -> void:
 	print("  출구: 됨")
 
 
+## 탑처럼 꺾여 오르는 마당: 같은 층에서 곧은 거리로는 가운데가 종에 가깝지만,
+## 실제로는 위로 오르는 오른쪽 틈 곁이 앞이다 (2인일 때 앞사람을 고르는 기준)
+func _tower_lead() -> void:
+	var stage := Game.stage
+	var by_gap := stage.map.cell_feet(Vector2i(39, 42))
+	var middle := stage.map.cell_feet(Vector2i(24, 42))
+	_check(middle.distance_to(stage.goal_point) < by_gap.distance_to(stage.goal_point), "탑 점검 자리가 맵과 맞지 않음")
+	_check(stage.goal_steps_at(by_gap) < stage.goal_steps_at(middle), "탑에서 오르는 틈 곁을 앞으로 보지 않음")
+	print("  탑에서 앞사람 고르기: 됨 (틈 곁 %.0f걸음, 가운데 %.0f걸음)" % [stage.goal_steps_at(by_gap), stage.goal_steps_at(middle)])
+
+
 ## 범종 요괴: 내려찍기를 피해 치고, 흔들기를 막아 세우고, 울음에 맞고, 쓰러뜨린 뒤 맑은 종을 친다.
 func _boss_fight() -> void:
 	var stage := Game.stage
@@ -78,7 +113,8 @@ func _boss_fight() -> void:
 	p.teleport_to(stage.map.cell_feet(Vector2i(14, 11)))
 	await _frames(5)
 	_check(boss.state != BellBoss.State.SLEEP, "종루에 올랐는데 종이 깨지 않음")
-	_check(boss.max_hp == boss.base_hp, "혼자인데 종 체력이 다름")
+	var want_hp := boss.base_hp + (boss.coop_bonus_hp if _coop else 0)
+	_check(boss.max_hp == want_hp, "종 체력이 사람 수와 맞지 않음 (%d / %d)" % [boss.max_hp, want_hp])
 	await _frames(20)
 
 	# 1) 내려찍기: 옆에 떨어진 종을 친다

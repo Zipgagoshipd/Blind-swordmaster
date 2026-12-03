@@ -43,6 +43,7 @@ var checkpoints: Array[Checkpoint] = []
 var checkpoint_index := -1
 var respawn_point := Vector2.ZERO
 var goal_point := Vector2.ZERO  ## 스테이지의 목적지 (출구 X, 없으면 맵 오른쪽 끝)
+var _goal_steps := PackedInt32Array()  ## 칸마다 목적지까지 빈 칸을 따라가는 걸음 수 (-1 은 못 감)
 var killed := {}                ## 죽인 적의 spawn_id
 var _alive := {}                ## spawn_id → 살아 있는 적
 var boss: BellBoss
@@ -125,6 +126,31 @@ func _build_level() -> void:
 		goal_point = Vector2(map.pixel_size().x, respawn_point.y)
 	else:
 		goal_point = map.cell_feet(goals[0]["cell"])
+	_measure_goal_steps()
+
+
+## 목적지에서 빈 칸을 따라 퍼져 나가며 걸음 수를 적는다. 길이 꺾이는 마당에서도 누가 앞섰는지 알 수 있다.
+func _measure_goal_steps() -> void:
+	_goal_steps.resize(map.width * map.height)
+	_goal_steps.fill(-1)
+	var start := map.cell_of(goal_point + Vector2(0.0, -4.0))
+	start.x = clampi(start.x, 0, map.width - 1)
+	start.y = clampi(start.y, 0, map.height - 1)
+	if map.is_solid(start.x, start.y):
+		return
+	_goal_steps[start.y * map.width + start.x] = 0
+	var queue: Array[Vector2i] = [start]
+	var head := 0
+	while head < queue.size():
+		var c := queue[head]
+		head += 1
+		var steps := _goal_steps[c.y * map.width + c.x] + 1
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if not map.in_bounds(n) or map.is_solid(n.x, n.y) or _goal_steps[n.y * map.width + n.x] >= 0:
+				continue
+			_goal_steps[n.y * map.width + n.x] = steps
+			queue.append(n)
 
 
 ## 풍경, 물방울, 개울, 천둥
@@ -310,9 +336,18 @@ func _keep_together() -> void:
 	lag.make_noise(3.0, 0.6, 0.0, "fan", -10.0)
 
 
-## 출구(없으면 종루의 종)까지 곧은 거리
 func _goal_distance(p: Player) -> float:
-	return p.global_position.distance_to(goal_point)
+	return goal_steps_at(p.global_position)
+
+
+## 그 자리에서 출구(없으면 종루의 종)까지 빈 칸을 따라가는 걸음 수. 길이 없는 칸이면 곧은 거리를 칸으로.
+func goal_steps_at(world_pos: Vector2) -> float:
+	var c := map.cell_of(world_pos + Vector2(0.0, -4.0))
+	if map.in_bounds(c) and not _goal_steps.is_empty():
+		var steps := _goal_steps[c.y * map.width + c.x]
+		if steps >= 0:
+			return float(steps)
+	return world_pos.distance_to(goal_point) / LevelMap.TILE
 
 
 ## 쓰러진 동료 곁에서 막기를 누르고 있으면 일으켜 세운다.
