@@ -9,6 +9,7 @@ const FONT_SIZE := 12
 const HOLD := 2.8          ## 한 번 드러나면 이만큼에 걸쳐 흐려진다
 const WRAP := 150.0        ## 이보다 길면 두 줄로
 const ACTIONS: Array[String] = ["attack", "block", "sound", "jump", "quiet"]
+const EDGE := 4.0          ## 화면 끝에서 띄우는 거리
 
 var text := ""
 
@@ -44,6 +45,8 @@ func _process(delta: float) -> void:
 		_shown = maxf(0.0, _shown - delta / HOLD)
 	_label.visible = _shown > 0.01
 	_label.modulate.a = _shown
+	if _label.visible:
+		_label.queue_redraw()   # 화면이 움직이면 글 자리도 다시 맞춘다
 
 
 func _on_device_changed(_kind: String) -> void:
@@ -84,11 +87,19 @@ func _key_name(action: String) -> String:
 	return k
 
 
+## 비석 위 가운데에 쓰되, 비석이 화면 안에 있는데 글이 화면 끝에 걸리면 잘리지 않게 안쪽으로 민다.
 func _draw_label() -> void:
+	var vp := get_viewport()
+	var screen_left := (vp.get_canvas_transform().affine_inverse() * Vector2.ZERO).x - global_position.x
+	var screen_right := screen_left + vp.get_visible_rect().size.x
+	var stone_on_screen := screen_left <= 0.0 and screen_right >= 0.0
 	var y := -36.0 - (_lines.size() - 1) * 13.0
 	for line in _lines:
 		var w := FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-		var at := Vector2(roundf(-w * 0.5), y)
+		var x := -w * 0.5
+		if stone_on_screen:
+			x = clampf(x, screen_left + EDGE, maxf(screen_left + EDGE, screen_right - EDGE - w))
+		var at := Vector2(roundf(x), y)
 		_label.draw_string(FONT, at + Vector2(1, 1), line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color("050508"))
 		_label.draw_string(FONT, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color("eef2f4"))
 		y += 13.0
