@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/stage/stage_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+title = "대숲 길"
+map_path = "res://levels/stage1.txt"
+theme = "bamboo"
+intro_line = "대숲이 운다. 길은 귀로 찾아야지."

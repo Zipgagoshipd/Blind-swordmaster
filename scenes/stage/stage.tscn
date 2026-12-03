@@ -1,0 +1,29 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/stage/stage.gd" id="1_stage"]
+[ext_resource type="Script" path="res://scripts/stage/game_camera.gd" id="2_camera"]
+
+[node name="Stage" type="Node2D"]
+script = ExtResource("1_stage")
+
+[node name="Backdrop" type="Node2D" parent="."]
+z_index = -20
+
+[node name="Terrain" type="TileMapLayer" parent="."]
+
+[node name="Platforms" type="TileMapLayer" parent="."]
+
+[node name="Collision" type="StaticBody2D" parent="."]
+collision_mask = 0
+
+[node name="PlatformBody" type="StaticBody2D" parent="." groups=["oneway"]]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Entities" type="Node2D" parent="."]
+
+[node name="Players" type="Node2D" parent="."]
+
+[node name="Camera" type="Camera2D" parent="."]
+process_callback = 0
+script = ExtResource("2_camera")

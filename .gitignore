@@ -1,0 +1,12 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# 내보내기 결과물
+build/
+
+# 도구 실행 부산물
+__pycache__/
+*.pyc
+tools/_preview/

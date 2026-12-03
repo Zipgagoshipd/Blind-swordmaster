@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect width="32" height="32" fill="#050508"/>
+  <!-- 음파 -->
+  <path d="M6 22 a10 10 0 0 1 20 0" fill="none" stroke="#bfe3ff" stroke-width="1" opacity="0.45"/>
+  <path d="M10 22 a6 6 0 0 1 12 0" fill="none" stroke="#bfe3ff" stroke-width="1" opacity="0.75"/>
+  <!-- 갓 -->
+  <rect x="9" y="7" width="14" height="1" fill="#eef2f4"/>
+  <rect x="14" y="3" width="4" height="4" fill="#eef2f4"/>
+  <!-- 죽장검 -->
+  <rect x="16" y="9" width="1" height="20" fill="#eef2f4"/>
+  <rect x="15" y="13" width="3" height="1" fill="#eef2f4"/>
+  <rect x="15" y="22" width="3" height="1" fill="#eef2f4"/>
+  <rect x="8" y="28" width="17" height="1" fill="#f0a830"/>
+</svg>
