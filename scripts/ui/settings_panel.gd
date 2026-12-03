@@ -8,7 +8,7 @@ signal closed
 const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
 const FONT_SIZE := 12
 const COL_HEAD := Color("7d7d8c")
-const COL_NOTE := Color("4a4a58")
+const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
 const VOLUME_STEP := 0.1
 
 var list: MenuList

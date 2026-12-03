@@ -25,6 +25,7 @@ func _run() -> void:
 	get_tree().change_scene_to_file(TITLE)
 	var title: Node = await _wait_scene("Title")
 	await _title_menu(title)
+	await _mouse(title)
 	await _settings(title)
 	await _key_rebinding(title)
 	await _new_game(title)
@@ -54,6 +55,28 @@ func _title_menu(title: Node) -> void:
 	await _tap(KEY_DOWN)
 	_check(menu.current_id() == "settings", "아래로 내려가지 않음")
 	print("처음 화면과 메뉴: 됨")
+
+
+## 마우스: 가리키면 고르고, 누르면 열고, 칸을 누르면 소리 크기, 오른쪽 단추로 닫는다
+func _mouse(title: Node) -> void:
+	var menu: MenuList = title.menu
+	var row_y := func(list: MenuList, i: int) -> float: return list.top + i * list.row_h + list.row_h * 0.5
+	await _mouse_move(Vector2(160, row_y.call(menu, 3)))
+	_check(menu.current_id() == "quit", "가리킨 줄이 골라지지 않음 (%s)" % menu.current_id())
+	await _mouse_move(Vector2(20, row_y.call(menu, 2)))
+	_check(menu.current_id() == "quit", "글자 밖을 가리켰는데 골라짐")
+	await _mouse_click(Vector2(160, row_y.call(menu, 2)))
+	var panel: SettingsPanel = title.settings
+	_check(panel.visible and title.mode == 3, "눌러도 설정이 열리지 않음")
+	var volume := Settings.master_volume
+	var x0 := panel.list.value_x - MenuList.SLIDER_CELLS * 4 + 1
+	await _mouse_click(Vector2(x0 + 2 * 4 + 1, row_y.call(panel.list, 0)))
+	_check(is_equal_approx(Settings.master_volume, 0.3), "셋째 칸을 눌렀는데 소리가 0.3 이 아님 (%.2f)" % Settings.master_volume)
+	await _mouse_click(Vector2(x0 + (roundi(volume * 10.0) - 1) * 4 + 1, row_y.call(panel.list, 0)))
+	_check(is_equal_approx(Settings.master_volume, volume), "소리 크기가 되돌아가지 않음")
+	await _mouse_click(Vector2(160, 90), MOUSE_BUTTON_RIGHT)
+	_check(not panel.visible and title.mode == 2 and menu.current_id() == "settings", "오른쪽 단추로 설정이 닫히지 않음")
+	print("마우스: 됨")
 
 
 func _settings(title: Node) -> void:
@@ -236,6 +259,26 @@ func _tap(keycode: Key) -> void:
 	await _frames(4)
 	_key(keycode, false)
 	await _frames(4)
+
+
+func _mouse_move(at: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = at
+	ev.global_position = at
+	get_tree().root.push_input(ev, true)
+	await _frames(2)
+
+
+func _mouse_click(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	await _mouse_move(at)
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.position = at
+		ev.global_position = at
+		ev.button_index = button
+		ev.pressed = pressed
+		get_tree().root.push_input(ev, true)
+		await _frames(3)
 
 
 func _frames(n: int) -> void:

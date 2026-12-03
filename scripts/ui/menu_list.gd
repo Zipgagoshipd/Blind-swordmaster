@@ -22,6 +22,7 @@ const COL_ON := Color("bfe3ff")
 const COL_OFF := Color("7d7d8c")
 const COL_DISABLED := Color("34343f")
 const SLIDER_CELLS := 10
+const FOCUS_GUARD_MS := 300   ## 창을 다시 눌러 돌아온 첫 클릭은 메뉴를 누르지 않는다
 
 var items: Array[Dictionary] = []
 var index := 0
@@ -36,6 +37,7 @@ var waiting_row := -1   ## 키 바꾸기에서 입력을 기다리는 줄 (값 �
 var input := MenuInput.new()
 
 var _blink := 0.0
+var _focus_ms := -100000
 
 
 func _ready() -> void:
@@ -117,6 +119,68 @@ func _process(delta: float) -> void:
 			paged.emit(-1)
 		"next":
 			paged.emit(1)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focus_ms = Time.get_ticks_msec()
+
+
+## 마우스: 가리키면 고르고, 왼쪽 단추로 누르고, 오른쪽 단추로 뒤로 간다.
+func _input(event: InputEvent) -> void:
+	if not active or waiting_row >= 0 or not is_visible_in_tree() or items.is_empty():
+		return
+	var button := event as InputEventMouseButton
+	if button != null and (not button.pressed or Time.get_ticks_msec() - _focus_ms < FOCUS_GUARD_MS):
+		return
+	if button != null and button.button_index == MOUSE_BUTTON_RIGHT:
+		get_viewport().set_input_as_handled()
+		cancelled.emit()
+		return
+	var click := button != null and button.button_index == MOUSE_BUTTON_LEFT
+	if not (event is InputEventMouseMotion or click):
+		return
+	var mouse: Vector2 = (make_input_local(event) as InputEventMouse).position
+	var row := _row_at(mouse)
+	if row < 0 or not _enabled(row):
+		return
+	if row != index:
+		index = row
+		Sfx.play("drip", -14.0, randf_range(1.15, 1.3))
+	if not click:
+		return
+	get_viewport().set_input_as_handled()
+	if items[row].get("kind", "button") == "slider":
+		_slider_click(items[row], mouse.x)
+	else:
+		_accept()
+
+
+## 칸을 누르면 그 칸까지 채운다. 이미 채워진 끝 칸을 누르면 한 칸 비운다. 이름을 누르면 고르기만.
+func _slider_click(it: Dictionary, x: float) -> void:
+	var x0 := value_x - SLIDER_CELLS * 4 + 1
+	if x < x0 - 2.0:
+		return
+	var filled := roundi(clampf(float(it.get("value", 0.0)), 0.0, 1.0) * SLIDER_CELLS)
+	var want := clampi(floori((x - x0) / 4.0) + 1, 1, SLIDER_CELLS)
+	if want == filled:
+		want -= 1
+	if want != filled:
+		_adjust(want - filled)
+
+
+## 그 자리에 있는 줄 (없으면 -1)
+func _row_at(p: Vector2) -> int:
+	var i := floori((p.y - top) / row_h)
+	if i < 0 or i >= items.size():
+		return -1
+	if centered:
+		var w := FONT.get_string_size(items[i]["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		if absf(p.x - size.x * 0.5) > w * 0.5 + 12.0:
+			return -1
+	elif p.x < label_x - 12.0 or p.x > value_x + 6.0:
+		return -1
+	return i
 
 
 func _enabled(i: int) -> bool:

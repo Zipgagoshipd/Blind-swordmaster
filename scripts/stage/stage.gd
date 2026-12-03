@@ -94,6 +94,7 @@ func _ready() -> void:
 	_setup_pause()
 	camera.setup(self, map)
 	Controls.join_requested.connect(_on_join_requested)
+	Controls.show_cursor(false)
 	Game.on_stage_ready(self)
 	# 어둠 속에서 천천히 밝아지며 마당 이름과 혼잣말
 	hud.fade = 1.0

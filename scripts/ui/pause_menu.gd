@@ -6,9 +6,9 @@ extends Control
 
 const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
 const FONT_SIZE := 12
-const VEIL := Color(0.02, 0.02, 0.03, 0.9)
+const VEIL := Color(Color("050508"), 0.9)
 const COL_HEAD := Color("7d7d8c")
-const COL_NOTE := Color("4a4a58")
+const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
 
 var stage: Stage
 var list: MenuList
@@ -78,6 +78,7 @@ func close() -> void:
 	list.active = false
 	stage.hud.visible = true
 	get_tree().paused = false
+	Controls.show_cursor(false)
 	Sfx.play("step_quiet", -6.0)
 
 

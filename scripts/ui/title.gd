@@ -28,8 +28,8 @@ const JANGSEUNG := preload("res://assets/sprites/jangseung.png")
 const INK := preload("res://shaders/ink_sprite.tres")
 const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
 const FONT_SIZE := 12
-const COL_NOTE := Color("4a4a58")
-const VEIL := Color(0.02, 0.02, 0.03, 0.88)
+const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
+const VEIL := Color(Color("050508"), 0.88)
 
 const HERO_AT := Vector2(104, 160)
 const LOGO_AT := Vector2(160, 50)

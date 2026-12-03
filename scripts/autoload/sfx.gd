@@ -25,6 +25,7 @@ var _lowpass: AudioEffectLowPassFilter
 var _deaf := 0.0
 var _tinnitus: AudioStreamPlayer
 var _quitting := false        ## 끝내는 중에는 새 소리를 내지 않는다
+var _loops := []              ## make_loop, make_bed 로 만든 소리 (끝낼 때 멈추려고, 지워진 것도 섞여 있다)
 
 
 func _ready() -> void:
@@ -45,6 +46,7 @@ func _ready() -> void:
 	_tinnitus = AudioStreamPlayer.new()
 	_tinnitus.bus = "UI"
 	add_child(_tinnitus)
+	_load_all()
 	Settings.apply()
 	# 창을 닫을 때도 소리를 먼저 멈추고 끝낸다
 	get_tree().set_auto_accept_quit(false)
@@ -53,6 +55,21 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
+
+
+## 다른 길로 끝날 때도 (명령줄 --quit-after 등) 소리를 모두 멈추고 오디오 스레드가 치울 틈을 준다.
+## 이때 장면의 노드들은 이미 나무에서 빠졌지만 아직 지워지지 않았다.
+func _exit_tree() -> void:
+	stop_all()
+	for p in _pool2d + _pool_ui + [_tinnitus] + _loops:
+		if is_instance_valid(p):
+			p.set("stream", null)
+	# 재생이 다 치워지면 소리마다 붙잡는 곳이 여기 _cache 하나만 남는다 (길어야 0.3초 기다린다)
+	var until := Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < until:
+		if _cache.values().all(func(a: AudioStream) -> bool: return a.get_reference_count() <= 1):
+			break
+		OS.delay_msec(5)
 
 
 func _setup_buses() -> void:
@@ -78,14 +95,25 @@ func stream(sound_name: String) -> AudioStream:
 	if VARIANTS.has(sound_name):
 		file = "%s_%d" % [sound_name, randi_range(1, int(VARIANTS[sound_name]))]
 	if not _cache.has(file):
-		var s: AudioStream = load(DIR + file + ".wav")
-		if s is AudioStreamWAV and LOOPS.has(file):
-			var w := s as AudioStreamWAV
-			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			w.loop_begin = 0
-			w.loop_end = int(w.get_length() * w.mix_rate)
-		_cache[file] = s
+		_load_file(file)
 	return _cache[file]
+
+
+## 처음 울릴 때 디스크를 읽느라 끊기지 않게 효과음을 시작할 때 모두 읽어 둔다
+func _load_all() -> void:
+	for f in ResourceLoader.list_directory(DIR):
+		if f.get_extension() == "wav":
+			_load_file(f.get_basename())
+
+
+func _load_file(file: String) -> void:
+	var s: AudioStream = load(DIR + file + ".wav")
+	if s is AudioStreamWAV and LOOPS.has(file):
+		var w := s as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = int(w.get_length() * w.mix_rate)
+	_cache[file] = s
 
 
 ## 월드 위치에서 나는 소리 (좌우 패닝, 거리 감쇠)
@@ -125,7 +153,7 @@ func make_loop(sound_name: String, volume_db := 0.0) -> AudioStreamPlayer2D:
 	p.max_distance = 520.0
 	p.attenuation = 1.6
 	p.autoplay = true
-	p.add_to_group("sfx_loop")
+	_keep_loop(p)
 	return p
 
 
@@ -136,8 +164,17 @@ func make_bed(sound_name: String, volume_db := 0.0) -> AudioStreamPlayer:
 	p.bus = "SFX"
 	p.volume_db = volume_db
 	p.autoplay = true
-	p.add_to_group("sfx_loop")
+	_keep_loop(p)
 	return p
+
+
+func _keep_loop(p: Node) -> void:
+	var alive := []
+	for n in _loops:
+		if is_instance_valid(n):
+			alive.append(n)
+	alive.append(p)
+	_loops = alive
 
 
 ## 모든 소리를 멈춘다 (게임을 끝낼 때 재생 중인 소리가 남지 않게).
@@ -147,8 +184,9 @@ func stop_all() -> void:
 	for p in _pool_ui:
 		p.stop()
 	_tinnitus.stop()
-	for n in get_tree().get_nodes_in_group("sfx_loop"):
-		n.call("stop")
+	for n in _loops:
+		if is_instance_valid(n):
+			n.call("stop")
 
 
 ## 소리를 멈추고 잠깐 기다렸다가 끝낸다 (오디오 쪽이 정리할 틈을 준다).

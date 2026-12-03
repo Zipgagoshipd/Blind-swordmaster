@@ -37,7 +37,7 @@ var _chapter := ""
 var _title := ""
 var _title_t := -1.0
 var _say_lines: Array[String] = []
-var _say_color := Color.WHITE
+var _say_color := TEXT_LIGHT
 var _say_t := 0.0
 var _say_len := 0.0
 var _queue: Array[Dictionary] = []
@@ -161,7 +161,7 @@ func _bead(at: Vector2i, c: Color, filled: bool) -> void:
 			if filled or edge:
 				var pc := c
 				if filled and x == 2 and y == 2:
-					pc = Color.WHITE
+					pc = TEXT_LIGHT
 				draw_rect(Rect2(at + Vector2i(x, y), Vector2.ONE), pc)
 
 

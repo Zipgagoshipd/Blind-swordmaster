@@ -4,7 +4,7 @@ extends Node2D
 
 const GRAVITY := 300.0
 
-var color := Color.WHITE
+var color := SoundVision.COL_FLASH
 var _pos := PackedVector2Array()
 var _vel := PackedVector2Array()
 var _life := PackedFloat32Array()

@@ -93,6 +93,14 @@ func _ready() -> void:
 	slots[0].kb_layout = "kb1"
 	_load_bindings()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	show_cursor(false)
+
+
+## 마우스 커서는 메뉴에서 마우스를 움직일 때만 보인다. 키나 패드를 만지거나 게임이 다시 돌면 숨는다.
+func show_cursor(on: bool) -> void:
+	var m := Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_HIDDEN
+	if Input.mouse_mode != m:
+		Input.mouse_mode = m
 
 
 func slot(index: int) -> InputSlot:
@@ -173,8 +181,12 @@ func _pad_strength(pad: int, action: String) -> float:
 # ---------------------------------------------------------------- 장치 배정
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		show_cursor(in_menu or get_tree().paused)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		_set_kind("kb")
+		show_cursor(false)
 		var key := (event as InputEventKey).physical_keycode
 		if in_menu:
 			return
@@ -183,6 +195,7 @@ func _input(event: InputEvent) -> void:
 		elif JOIN_KEYS.has(key) and not slots[1].active:
 			join_requested.emit("kb2", -1)
 	elif event is InputEventJoypadButton and event.pressed:
+		show_cursor(false)
 		var device: int = event.device
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and not in_menu:
 			_set_kind("pad")

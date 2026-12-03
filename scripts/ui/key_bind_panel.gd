@@ -9,7 +9,7 @@ signal closed
 const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
 const FONT_SIZE := 12
 const COL_HEAD := Color("7d7d8c")
-const COL_NOTE := Color("4a4a58")
+const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
 const COL_WARN := Color("f0a830")
 const MESSAGE_TIME := 2.2
 
@@ -132,6 +132,9 @@ func _input(event: InputEvent) -> void:
 		if layout != "pad":
 			return
 		_bind({"button": button})
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		get_viewport().set_input_as_handled()
+		_stop_waiting()
 	elif event is InputEventJoypadMotion and layout == "pad":
 		var axis := (event as InputEventJoypadMotion).axis
 		# 트리거만 받는다 (스틱은 늘 움직이기에 쓴다)

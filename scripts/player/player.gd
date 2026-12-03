@@ -568,7 +568,7 @@ func _update_visibility() -> void:
 	var c := color()
 	c.a = clampf(faint_alpha + 0.55 * light, faint_alpha, 1.0)
 	if _flash > 0.0:
-		c = c.lerp(Color.WHITE, 0.7)
+		c = c.lerp(SoundVision.COL_FLASH, 0.7)
 		c.a = 1.0
 	# 무적 시간에는 깜빡인다
 	if invincible > 0.0 and not downed and fmod(invincible, 0.16) < 0.08:

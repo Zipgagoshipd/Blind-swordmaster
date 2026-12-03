@@ -5,8 +5,8 @@ extends Node2D
 
 const DROPS := 90
 const SPLASH_EVERY := 0.09
-const STREAK := Color(0.62, 0.68, 0.78, 0.5)    ## 가까운 빗줄기
-const STREAK_FAR := Color(0.49, 0.49, 0.55, 0.3)
+const STREAK := Color(SoundVision.COL_P1, 0.4)    ## 가까운 빗줄기 (팔레트 색에 투명도만)
+const STREAK_FAR := Color(Color("7d7d8c"), 0.3)
 
 var _drops: Array[Vector3] = []   ## x, y, 속도
 var _splash := 0.0

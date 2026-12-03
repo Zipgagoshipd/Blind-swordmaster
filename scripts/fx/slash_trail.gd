@@ -2,7 +2,7 @@ class_name SlashTrail
 extends Node2D
 ## 칼이 지나간 자리. 짧게 남았다가 사라진다.
 
-var color := Color.WHITE
+var color := SoundVision.COL_FLASH
 var life := 0.13
 var _age := 0.0
 var _is_arc := true

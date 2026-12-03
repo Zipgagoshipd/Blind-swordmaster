@@ -57,7 +57,7 @@ func _parse(rows: PackedStringArray) -> void:
 				"^":
 					spikes.append(Vector2i(x, y))
 				".", " ":
-					pass
+					pass  # 빈 칸
 				_:
 					entities.append({"code": ch, "cell": Vector2i(x, y)})
 
