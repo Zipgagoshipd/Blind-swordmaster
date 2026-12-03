@@ -4,6 +4,8 @@ extends Node
 ## 한 PC에 입력 장치 두 개로 돌아가는 구조라 스팀 Remote Play Together 에서도 그대로 된다.
 
 signal device_kind_changed(kind: String)  # "kb" 또는 "pad"
+signal join_requested(kind: String, device: int)  # 2P 참여 ("kb2" 또는 "pad")
+signal pause_requested(player_index: int)
 
 const ACTIONS: Array[String] = ["left", "right", "jump", "quiet", "attack", "block", "sound"]
 const DEADZONE := 0.25      # 스틱 무시 범위
@@ -26,9 +28,9 @@ const DEFAULTS := {
 		"right": [{"key": KEY_RIGHT}],
 		"jump": [{"key": KEY_UP}, {"key": KEY_KP_0}],
 		"quiet": [{"key": KEY_DOWN}],
-		"attack": [{"key": KEY_KP_1}],
-		"block": [{"key": KEY_KP_2}],
-		"sound": [{"key": KEY_KP_3}],
+		"attack": [{"key": KEY_KP_1}, {"key": KEY_PERIOD}],
+		"block": [{"key": KEY_KP_2}, {"key": KEY_SLASH}],
+		"sound": [{"key": KEY_KP_3}, {"key": KEY_SEMICOLON}],
 	},
 	"pad": {
 		"left": [{"button": JOY_BUTTON_DPAD_LEFT}, {"axis": JOY_AXIS_LEFT_X, "dir": -1}],
@@ -40,6 +42,10 @@ const DEFAULTS := {
 		"sound": [{"button": JOY_BUTTON_Y}],
 	},
 }
+
+## 2P 참여 키 (키보드 오른쪽). 패드는 아무 패드의 시작(Menu) 버튼.
+const JOIN_KEYS: Array[Key] = [KEY_KP_ENTER, KEY_ENTER]
+const PAUSE_KEYS: Array[Key] = [KEY_ESCAPE]
 
 const PAD_BUTTON_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
@@ -148,12 +154,52 @@ func _pad_strength(pad: int, action: String) -> float:
 # ---------------------------------------------------------------- 장치 배정
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
+	if event is InputEventKey and event.pressed and not event.echo:
 		_set_kind("kb")
+		var key := (event as InputEventKey).physical_keycode
+		if in_menu:
+			return
+		if PAUSE_KEYS.has(key):
+			pause_requested.emit(0)
+		elif JOIN_KEYS.has(key) and not slots[1].active:
+			join_requested.emit("kb2", -1)
 	elif event is InputEventJoypadButton and event.pressed:
-		_touch_pad(event.device)
+		var device: int = event.device
+		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and not in_menu:
+			_set_kind("pad")
+			if device == p1_pad:
+				pause_requested.emit(0)
+			elif slots[1].active and slots[1].pad == device:
+				pause_requested.emit(1)
+			elif not slots[1].active:
+				join_requested.emit("pad", device)
+			return
+		_touch_pad(device)
 	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.5:
 		_touch_pad(event.device)
+
+
+## 2P 자리를 연다. kind 가 "kb2" 면 오른쪽 키보드, "pad" 면 그 패드.
+func join_slot(kind: String, device: int) -> InputSlot:
+	var s := slots[1]
+	s.active = true
+	s.kb_layout = "kb2" if kind == "kb2" else ""
+	s.pad = device if kind == "pad" else -1
+	s.clear()
+	return s
+
+
+func leave_slot() -> void:
+	var s := slots[1]
+	s.active = false
+	s.kb_layout = ""
+	s.pad = -1
+	s.clear()
+
+
+## 2P 가 참여할 때 누르는 것 (일시정지 메뉴에 적는다)
+func join_hint() -> String:
+	return "패드 Menu 버튼 · 키보드 숫자패드 Enter"
 
 
 ## 패드를 만지면: 메뉴에서는 곧바로 1P 패드, 게임 중에는 1P 패드가 없을 때만 넘겨받는다.
@@ -172,8 +218,13 @@ func _set_kind(kind: String) -> void:
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
-	if not connected and device == p1_pad:
+	if connected:
+		return
+	if device == p1_pad:
 		p1_pad = -1
+	if slots[1].active and slots[1].pad == device:
+		# 2P 패드가 빠지면 일시정지를 불러 2P 가 고를 수 있게 한다
+		pause_requested.emit(1)
 
 
 # ---------------------------------------------------------------- 배치 저장/표시
@@ -211,9 +262,15 @@ func binding_label(layout: String, action: String) -> String:
 func _one_label(b: Dictionary) -> String:
 	if b.has("key"):
 		var keycode := int(b["key"]) as Key
-		var shown := DisplayServer.keyboard_get_label_from_physical(keycode)
-		if shown == KEY_NONE:
-			shown = keycode
+		# 숫자패드는 짧게 (Num2)
+		if keycode >= KEY_KP_0 and keycode <= KEY_KP_9:
+			return "Num%d" % (keycode - KEY_KP_0)
+		# 자판 배열에 맞는 글자 (화면 없는 실행에서는 물을 수 없다)
+		var shown := keycode
+		if DisplayServer.get_name() != "headless":
+			shown = DisplayServer.keyboard_get_label_from_physical(keycode)
+			if shown == KEY_NONE:
+				shown = keycode
 		return OS.get_keycode_string(shown)
 	if b.has("button"):
 		return PAD_BUTTON_NAMES.get(int(b["button"]), "버튼%d" % int(b["button"]))

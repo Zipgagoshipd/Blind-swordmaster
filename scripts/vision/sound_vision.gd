@@ -272,6 +272,9 @@ func _process(delta: float) -> void:
 
 ## 음파가 적이나 함정에 닿으면 알려 준다 (한 음파에 한 번씩).
 func _notify_listeners(w: SoundWave) -> void:
+	# 소리를 낸 쪽이 사라졌으면 (2P 가 나감, 적이 죽음) 출처 없는 소리로 둔다
+	if not is_instance_valid(w.source):
+		w.source = null
 	for l in listeners:
 		if not is_instance_valid(l) or w.touched.has(l) or l == w.source:
 			continue

@@ -78,6 +78,7 @@ var _parry_cool := 0.0
 var _hurt_time := 0.0
 var _spike_return := 0.0
 var _flash := 0.0
+var _down_pulse := 0.0
 
 @onready var sprite: Sprite2D = $Sprite
 var anim: SheetAnimator
@@ -458,6 +459,7 @@ func _go_down() -> void:
 	downed = true
 	blocking = false
 	revive_progress = 0.0
+	_down_pulse = 0.8
 	velocity.x *= 0.3
 	anim.play("down", true)
 	make_noise(6.0, 0.9, 0.4, "land", 0.0)
@@ -471,6 +473,12 @@ func _downed_physics(delta: float) -> void:
 	move_and_slide()
 	anim.play("down")
 	anim.update(delta)
+	# 협동 중이면 가쁜 숨소리로 쓰러진 자리를 알린다 (적에게는 들리지 않을 만큼 작게)
+	_down_pulse -= delta
+	if _down_pulse <= 0.0:
+		_down_pulse = 2.2
+		if Stage.current and Stage.current.players.size() > 1:
+			make_noise(4.0, 0.55, 0.0, "breath", -14.0)
 
 
 ## 동료가 일으켜 세웠다.
@@ -507,10 +515,15 @@ func heal_full() -> void:
 
 ## 맵 밖으로 떨어졌을 때 마지막 안전한 땅으로 돌려놓는다.
 func return_to_safe_ground() -> void:
-	global_position = last_safe_position
+	teleport_to(last_safe_position)
+
+
+## 순간 이동 (발소리·착지 소리가 엉뚱하게 나지 않게 기록도 맞춘다)
+func teleport_to(pos: Vector2) -> void:
+	global_position = pos
 	velocity = Vector2.ZERO
 	_fall_speed_peak = 0.0
-	_prev_x = global_position.x
+	_prev_x = pos.x
 
 
 ## 맞는 범위 (적의 공격 판정용)

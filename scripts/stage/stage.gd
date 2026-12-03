@@ -5,6 +5,7 @@ extends Node2D
 
 const TILE := LevelMap.TILE
 const SWORDSMAN_SCENE := preload("res://scenes/player/swordsman.tscn")
+const MIKO_SCENE := preload("res://scenes/player/miko.tscn")
 
 ## 맵 글자 → 환경 소리 종류
 const AMBIENT_CODES := {"w": "chime", "o": "drip", "s": "stream", "t": "thunder"}
@@ -18,6 +19,10 @@ const ENEMY_SCENES := {
 }
 
 const RESPAWN_DELAY := 1.8
+const REVIVE_TIME := 1.5        ## 동료 곁에서 막기를 누르고 있어야 하는 시간
+const REVIVE_RANGE := 30.0
+const APART_X := 260.0          ## 둘이 이보다 멀어지면 뒤처진 쪽을 데려온다 (화면 안에 둘 다 들어오게)
+const APART_Y := 140.0
 
 static var current: Stage
 
@@ -30,6 +35,7 @@ var spike_cells := {}
 var checkpoints: Array[Checkpoint] = []
 var checkpoint_index := -1
 var respawn_point := Vector2.ZERO
+var goal_point := Vector2.ZERO  ## 스테이지의 목적지 (출구 X, 없으면 맵 오른쪽 끝)
 var killed := {}                ## 죽인 적의 spawn_id
 var _alive := {}                ## spawn_id → 살아 있는 적
 var _respawn_timer := 0.0
@@ -71,6 +77,7 @@ func _ready() -> void:
 	_spawn_players()
 	_spawn_enemies()
 	camera.setup(self, map)
+	Controls.join_requested.connect(_on_join_requested)
 	Game.on_stage_ready(self)
 
 
@@ -86,6 +93,13 @@ func _build_level() -> void:
 	if not starts.is_empty():
 		start_cell = starts[0]["cell"]
 	respawn_point = map.cell_feet(start_cell)
+	var goals := map.entities_with("X")
+	if goals.is_empty():
+		goals = map.entities_with("@")
+	if goals.is_empty():
+		goal_point = Vector2(map.pixel_size().x, respawn_point.y)
+	else:
+		goal_point = map.cell_feet(goals[0]["cell"])
 
 
 ## 풍경, 물방울, 개울, 천둥
@@ -131,10 +145,123 @@ func _spawn_players() -> void:
 	p.global_position = respawn_point
 	p.last_safe_position = p.global_position
 	players.append(p)
+	# 메뉴에서 이미 2P 가 들어와 있었으면 함께 시작
+	if Controls.slot(1).active:
+		add_second_player(Controls.slot(1), false)
+
+
+# ---------------------------------------------------------------- 2인 협동
+
+func _on_join_requested(kind: String, device: int) -> void:
+	if players.size() > 1 or get_tree().paused or _respawn_timer > 0.0:
+		return
+	add_second_player(Controls.join_slot(kind, device), true)
+
+
+## 2P(무녀)가 들어온다. 1P 곁에 방울 소리와 함께 나타난다.
+func add_second_player(slot: InputSlot, loud: bool) -> void:
+	var lead := players[0]
+	var p: Player = MIKO_SCENE.instantiate()
+	p.player_index = 1
+	p.input = slot
+	players_root.add_child(p)
+	p.global_position = _spot_beside(lead)
+	p.last_safe_position = lead.last_safe_position
+	p.facing = lead.facing
+	players.append(p)
+	if loud:
+		p.make_noise(8.0, 0.9, 0.2, "bell_2p", -4.0)
+		_spawn_enemies(true)
+	Game.on_coop_changed(true)
+
+
+## 2P 가 나간다 (일시정지 메뉴에서). 늘어난 적은 그대로 둔다.
+func remove_second_player() -> void:
+	if players.size() < 2:
+		return
+	var p := players[1]
+	players.remove_at(1)
+	if SoundVision.current:
+		var c := p.color()
+		c.a = 0.8
+		SoundVision.current.ghosts.snapshot(p.sprite, c, 1.0)
+	p.queue_free()
+	Controls.leave_slot()
+	Game.on_coop_changed(false)
+	if players[0].downed:
+		_respawn_timer = RESPAWN_DELAY
+
+
+## 앞선 사람 바로 뒤쪽. 벽 속이면 그 자리에.
+func _spot_beside(lead: Player) -> Vector2:
+	var spot := lead.global_position + Vector2(-14.0 * lead.facing, 0.0)
+	var c := map.cell_of(spot + Vector2(0.0, -8.0))
+	if map.is_solid(c.x, c.y) or map.is_solid(c.x, c.y - 1):
+		return lead.global_position
+	return spot
+
+
+## 한 화면에 둘이 다 들어오지 않을 만큼 멀어지면 뒤처진 쪽(쓰러진 쪽)을 앞사람 곁으로 데려온다.
+func _keep_together() -> void:
+	if players.size() < 2 or _respawn_timer > 0.0:
+		return
+	var a := players[0]
+	var b := players[1]
+	if a.downed and b.downed:
+		return
+	var d := b.global_position - a.global_position
+	if absf(d.x) < APART_X and absf(d.y) < APART_Y:
+		return
+	# 앞사람: 서 있는 쪽. 둘 다 서 있으면 목적지에 더 가까운 쪽.
+	var lead := a
+	if a.downed or (not b.downed and _goal_distance(b) < _goal_distance(a)):
+		lead = b
+	var lag := b if lead == a else a
+	# 앞사람이 공중에 있으면 땅을 밟을 때까지 기다린다
+	if not lead.is_on_floor():
+		return
+	if SoundVision.current:
+		var c := lag.color()
+		c.a = 0.7
+		SoundVision.current.ghosts.snapshot(lag.sprite, c, 0.8)
+	lag.teleport_to(_spot_beside(lead))
+	lag.last_safe_position = lead.last_safe_position
+	lag.make_noise(3.0, 0.6, 0.0, "fan", -10.0)
+
+
+## 출구(없으면 종루의 종)까지 곧은 거리
+func _goal_distance(p: Player) -> float:
+	return p.global_position.distance_to(goal_point)
+
+
+## 쓰러진 동료 곁에서 막기를 누르고 있으면 일으켜 세운다.
+func _update_revive(delta: float) -> void:
+	if players.size() < 2:
+		return
+	for p in players:
+		if not p.downed:
+			continue
+		var helper := players[1] if p == players[0] else players[0]
+		var near := not helper.downed and helper.global_position.distance_to(p.global_position) < REVIVE_RANGE
+		if near and helper.input.pressed("block"):
+			p.revive_progress = minf(1.0, p.revive_progress + delta / REVIVE_TIME)
+			if p.revive_progress >= 1.0:
+				p.revive(2)
+		else:
+			p.revive_progress = maxf(0.0, p.revive_progress - delta * 0.5)
+
+
+## 부활을 도울 수 있는 거리에 있나 (표시용)
+func can_help(downed_player: Player) -> bool:
+	for p in players:
+		if p != downed_player and not p.downed and p.global_position.distance_to(downed_player.global_position) < REVIVE_RANGE:
+			return true
+	return false
 
 
 ## 맵에 적힌 적을 세운다. 이미 죽였거나 이미 서 있는 적은 건너뛴다.
-func _spawn_enemies() -> void:
+## 도중에 2P 가 들어와 늘어나는 적(only_off_screen)은 화면 밖에서만 생긴다.
+func _spawn_enemies(only_off_screen := false) -> void:
 	var coop := players.size() > 1
 	var id := 0
 	for e in map.entities:
@@ -149,8 +276,7 @@ func _spawn_enemies() -> void:
 		if killed.has(my_id) or _alive.has(my_id):
 			continue
 		var pos := map.cell_feet(e["cell"])
-		# 2P 가 도중에 들어와서 늘어나는 적은 화면 밖에서만 생긴다
-		if code != lower and _on_screen(pos, 48.0):
+		if only_off_screen and _on_screen(pos, 48.0):
 			continue
 		var enemy: Enemy = ENEMY_SCENES[lower].instantiate()
 		enemy.spawn_id = my_id
@@ -171,9 +297,14 @@ func set_checkpoint(cp: Checkpoint, loud: bool) -> void:
 	checkpoint_index = cp.index
 	respawn_point = cp.global_position + Vector2(-12.0, 0.0)
 	if loud:
+		# 장승이 울리면 서 있는 사람은 기운을 되찾고, 쓰러진 사람도 장승 앞에서 일어난다
+		var i := 0
 		for p in players:
-			if not p.downed:
+			if p.downed:
+				p.respawn_at(respawn_point + Vector2(i * 14.0, 0.0))
+			else:
 				p.heal_full()
+			i += 1
 		Game.on_checkpoint(cp.index)
 
 
@@ -203,6 +334,8 @@ func _physics_process(delta: float) -> void:
 	for p in players:
 		if p.global_position.y > bottom:
 			p.return_to_safe_ground()
+	_keep_together()
+	_update_revive(delta)
 	_update_fade(delta)
 
 
@@ -244,6 +377,10 @@ func _on_screen(pos: Vector2, margin: float) -> bool:
 	return d.x < half.x and d.y < half.y
 
 
-## 카메라가 잡을 대상
+## 카메라가 잡을 대상: 서 있는 사람들 (모두 쓰러지면 모두)
 func camera_targets() -> Array[Player]:
-	return players
+	var standing: Array[Player] = []
+	for p in players:
+		if not p.downed:
+			standing.append(p)
+	return standing if not standing.is_empty() else players

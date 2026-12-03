@@ -3,6 +3,7 @@ extends Node
 ## 실행: godot --path . res://tests/screenshot.tscn -- out=폴더 shots=60,120 hold=D@30-200,SPACE@80-95 stage=0 at=70,19 boom=90
 ##   hold 는 "키@시작-끝" 목록 (물리 프레임 기준), at 은 시작 칸, boom 은 큰 소리를 낼 프레임
 ##   map=res://tests/arena.txt 로 다른 맵, enemy=b@14,10:-1 로 적을 세울 수 있다 (글자@칸:방향)
+##   down=1@90 은 90프레임에 2P(1)를 쓰러뜨린다
 
 const STAGE_SCENE := "res://scenes/stage/stage.tscn"
 
@@ -14,6 +15,7 @@ var _at := Vector2i(-1, -1)
 var _boom := -1
 var _map := ""
 var _enemies: Array[String] = []
+var _downs: Array[Vector2i] = []   ## (플레이어 번호, 프레임)
 
 
 func _ready() -> void:
@@ -46,6 +48,10 @@ func _ready() -> void:
 				_map = kv[1]
 			"enemy":
 				_enemies.assign(kv[1].split(";"))
+			"down":
+				for item in kv[1].split(","):
+					var parts := item.split("@")
+					_downs.append(Vector2i(int(parts[0]), int(parts[1])))
 	DirAccess.make_dir_recursive_absolute(_out)
 	var stage: Stage = load(STAGE_SCENE).instantiate()
 	if _map != "":
@@ -65,6 +71,12 @@ func _physics_process(_delta: float) -> void:
 	if _frame == 3 and Stage.current:
 		for spec in _enemies:
 			_spawn_enemy(spec)
+	for d in _downs:
+		if _frame == d.y and Stage.current and d.x < Stage.current.players.size():
+			var p := Stage.current.players[d.x]
+			p.invincible = 0.0
+			p.hp = 1
+			p.take_damage(1, p.global_position + Vector2(10, 0))
 	if _frame == _boom and SoundVision.current:
 		SoundVision.current.big_sound(1.0, 2.5)
 	for h in _holds:

@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
 ## 화면 구석의 작은 표시: 체력 구슬과 기술 대기 시간만.
-## 1P 는 왼쪽 위, 2P 는 오른쪽 위. 그 밖의 글자나 아이콘은 띄우지 않는다.
+## 1P 는 왼쪽 위, 2P 는 오른쪽 위. 그 밖에는 쓰러진 동료 위의 작은 고리 하나뿐.
 
 const BEAD := [
 	"..###..",
@@ -14,6 +14,10 @@ const BEAD := [
 ]
 const DIM := Color("34343f")
 const LINE := Color("7d7d8c")
+const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
+const FONT_SIZE := 12
+const REVIVE_DOTS := 10
+const HINT_RANGE := 72.0     ## 이만큼 가까이 오면 눌러야 할 키를 보여 준다
 
 var fade := 0.0        ## 화면 전체를 덮는 검은 막 (다시 시작할 때)
 
@@ -33,6 +37,8 @@ func _draw() -> void:
 		for p in Stage.current.players:
 			if is_instance_valid(p):
 				_draw_player(p)
+				if p.downed:
+					_draw_revive(p)
 	if fade > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0196, 0.0196, 0.0314, fade))
 
@@ -84,3 +90,30 @@ func _cooldown(at: Vector2i, ratio: float, c: Color) -> void:
 		draw_rect(Rect2(at, Vector2(fill, 2)), c if ready else Color(c, 0.55))
 	if ready:
 		draw_rect(Rect2(at + Vector2i(-1, 0), Vector2(1, 2)), LINE)
+
+
+## 쓰러진 동료 머리 위 염주 고리. 곁에서 막기를 누르고 있으면 알이 하나씩 찬다.
+func _draw_revive(p: Player) -> void:
+	var helper: Player = null
+	for q in Stage.current.players:
+		if q != p and is_instance_valid(q) and not q.downed:
+			helper = q
+	if helper == null:
+		return
+	var at := (get_viewport().get_canvas_transform() * (p.global_position + Vector2(0.0, -22.0))).round()
+	var col := helper.color()
+	var filled := int(floor(p.revive_progress * REVIVE_DOTS + 0.001))
+	for k in REVIVE_DOTS:
+		var a := -PI * 0.5 + TAU * float(k) / REVIVE_DOTS
+		var dot := (at + Vector2(cos(a), sin(a)) * 6.0).round()
+		if k < filled:
+			draw_rect(Rect2(dot - Vector2.ONE, Vector2(2, 2)), col)
+		else:
+			draw_rect(Rect2(dot, Vector2.ONE), Color(col, 0.5))
+	if helper.global_position.distance_to(p.global_position) > HINT_RANGE:
+		return
+	var text := Controls.action_label("block", helper.player_index) + " 길게"
+	var w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var base := Vector2(roundf(at.x - w * 0.5), at.y - 10.0)
+	draw_string(FONT, base + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color("050508"))
+	draw_string(FONT, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)

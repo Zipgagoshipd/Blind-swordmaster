@@ -184,15 +184,170 @@ def swordsman_frames():
     return [[draw_swordsman(p) for p in rows[name]] for name in ROWS]
 
 
+# ---------------------------------------------------------------- 무녀
+
+def miko_pose(**kw):
+    p = dict(
+        bob=0, crouch=0, lean=0, feet=((-2, 0), (2, 0)), tail=1, wave=0, hem_lift=0,
+        fan_hand=(6, 6), fan=None, bell_hand=(-5, 7), bell_up=False, lying=False,
+        talisman=False, sparks=(), sleeve=2,
+    )
+    p.update(kw)
+    return p
+
+
+def draw_miko(p):
+    L = Layered(FW, FH)
+    if p["lying"]:
+        cx = CX
+        L.poly([(cx - 12, 27), (cx + 6, 27), (cx + 8, 31), (cx - 13, 31)])
+        L.ellipse(cx + 7, 26, cx + 11, 30)
+        L.detail([(cx + 7, 28), (cx + 11, 28)], value=INK)   # 눈가리개
+        L.prop([(cx - 17, 31), (cx - 13, 30)], value=200)    # 떨어진 부채
+        L.prop_px(cx + 14, 30, INK)                          # 굴러간 방울
+        L.prop_px(cx + 15, 31, INK)
+        return L.render()
+    cx = CX
+    sy = 17 + p["crouch"] + p["bob"]          # 어깨
+    hx = cx + p["lean"]
+    hy = sy - 3
+    hem = 30 - p["hem_lift"]
+    # 발 (치마 밑으로 살짝)
+    for fx, lift in p["feet"]:
+        L.limb((cx + fx, hem), (cx + fx + 1, GY - lift), width=1)
+        L.limb((cx + fx, GY - lift), (cx + fx + 2, GY - lift), width=1)
+    # 저고리와 종 모양 치마
+    L.poly([(hx - 3, sy), (hx + 3, sy), (cx + 3, sy + 5)])
+    L.poly([(hx - 3, sy), (cx - 3, sy + 5), (cx + 3, sy + 5)])
+    w = 7 + p["wave"]
+    L.poly([(cx - 3, sy + 4), (cx + 3, sy + 4), (cx + w, hem), (cx - w - p["tail"], hem)])
+    # 넓은 소매와 손
+    fh = (cx + p["fan_hand"][0], sy + p["fan_hand"][1])
+    L.limb((hx + 1, sy + 1), fh, width=2 + (1 if p["sleeve"] > 2 else 0))
+    bh = (cx + p["bell_hand"][0], sy + p["bell_hand"][1])
+    L.limb((hx - 1, sy + 1), bh, width=2)
+    # 머리와 쪽진 머리, 비녀
+    L.rect(hx - 1, hy - 2, hx + 1, hy + 1)
+    L.ellipse(hx - 4, hy - 2, hx - 1, hy + 1)
+    L.prop([(hx - 6, hy - 1), (hx - 1, hy - 1)], value=200)
+    # 눈가리개: 눈을 지나는 띠와 뒤로 날리는 끈
+    L.detail([(hx - 1, hy - 1), (hx + 1, hy - 1)], value=INK)
+    t = p["tail"]
+    L.prop([(hx - 2, hy - 1), (hx - 5 - t, hy + 1 + p["wave"])], value=MID)
+    L.prop([(hx - 2, hy), (hx - 4 - t, hy + 3)], value=DIM)
+    # 고름과 치마 주름
+    L.detail([(hx, sy + 2), (hx + 1, sy + 5)], value=MID)
+    L.detail([(cx - 1, sy + 7), (cx - 2, hem - 1)], value=DIM)
+    L.detail([(cx + 3, sy + 8), (cx + 4, hem - 1)], value=DIM)
+    # 부채: 접힌 것은 짧은 선, 펼친 것은 부챗살
+    if p["fan"] is None:
+        L.prop([fh, (fh[0] + 1, fh[1] - 4)], value=200)
+    else:
+        a0, a1, r = p["fan"]
+        for k in range(5):
+            a = math.radians(a0 + (a1 - a0) * k / 4)
+            L.prop([fh, (fh[0] + math.cos(a) * r, fh[1] + math.sin(a) * r)], value=200 if k % 2 else INK)
+    # 방울: 손잡이 끝에 매달린 작은 방울 송이
+    if p["bell_up"]:
+        top = (bh[0], bh[1] - 5)
+        L.prop([bh, top], value=MID)
+        for dx, dy in ((0, -1), (-1, 0), (1, 0)):
+            L.prop_px(top[0] + dx, top[1] + dy, INK)
+    else:
+        L.prop([bh, (bh[0], bh[1] + 3)], value=MID)
+        for dx, dy in ((0, 4), (-1, 5), (1, 5)):
+            L.prop_px(bh[0] + dx, bh[1] + dy, INK)
+    if p["talisman"]:
+        tx, ty = cx + 9, sy - 1
+        L.prop([(tx, ty), (tx, ty + 7)], value=INK)
+        L.prop([(tx + 2, ty), (tx + 2, ty + 7)], value=INK)
+        L.prop([(tx, ty), (tx + 2, ty)], value=INK)
+        L.prop([(tx, ty + 7), (tx + 2, ty + 7)], value=INK)
+        L.prop_px(tx + 1, ty + 2, MID)
+        L.prop_px(tx + 1, ty + 4, MID)
+    for sx, sy2 in p["sparks"]:
+        L.prop_px(cx + sx, sy + sy2, INK)
+    return L.render()
+
+
+def miko_frames():
+    rows = {}
+    rows["idle"] = [miko_pose(bob=b, tail=t, wave=i % 2) for i, (b, t) in enumerate([(0, 1), (0, 2), (1, 2), (1, 1)])]
+    walk = []
+    for i in range(6):
+        s = math.sin(i / 6 * math.tau)
+        c = math.cos(i / 6 * math.tau)
+        walk.append(miko_pose(lean=1, bob=1 if abs(s) > 0.7 else 0,
+                              feet=((round(-3 * s), 1 if s < -0.3 else 0), (round(3 * s), 1 if s > 0.3 else 0)),
+                              fan_hand=(6 + round(c), 6), bell_hand=(-5 - round(c), 7), tail=1 + i % 2, wave=i % 2))
+    rows["walk"] = walk
+    run = []
+    for i in range(6):
+        s = math.sin(i / 6 * math.tau)
+        run.append(miko_pose(lean=3, crouch=1, bob=[0, 1, 1, 0, 1, 1][i],
+                             feet=((round(-5 * s), 2 if s > 0.2 else 0), (round(5 * s), 2 if s < -0.2 else 0)),
+                             fan_hand=(5, 5), bell_hand=(-7, 4), tail=3 + i % 3, wave=i % 2))
+    rows["run"] = run
+    rows["jump"] = [
+        miko_pose(feet=((-2, 3), (3, 2)), tail=2, hem_lift=2, fan_hand=(6, 2), bell_hand=(-6, 2)),
+        miko_pose(feet=((-3, 2), (3, 3)), tail=3, wave=1, hem_lift=2, fan_hand=(7, 3), bell_hand=(-7, 3)),
+        miko_pose(feet=((-2, 0), (2, 1)), tail=4, hem_lift=1, fan_hand=(6, 5), bell_hand=(-6, 6)),
+    ]
+    rows["attack"] = [
+        miko_pose(lean=-1, fan_hand=(2, 1), fan=(200, 290, 6), sleeve=3),
+        miko_pose(lean=2, fan_hand=(8, 2), fan=(-80, 10, 7), sleeve=3, tail=2),
+        miko_pose(lean=3, fan_hand=(10, 5), fan=(-40, 50, 8), sleeve=3, tail=3, wave=1),
+        miko_pose(lean=2, fan_hand=(9, 8), fan=(0, 90, 7), sleeve=3, tail=2),
+        miko_pose(lean=1, fan_hand=(7, 6), sleeve=3),
+    ]
+    rows["block"] = [
+        miko_pose(lean=-1, fan_hand=(8, 2), talisman=True, feet=((-4, 0), (2, 0))),
+        miko_pose(crouch=1, fan_hand=(8, 2), talisman=True, feet=((-4, 0), (2, 0)), wave=1),
+    ]
+    rows["special"] = [
+        miko_pose(crouch=1, fan_hand=(4, 3), bell_hand=(-4, 3), bell_up=True),
+        miko_pose(crouch=0, fan_hand=(6, -3), fan=(-120, -60, 6), bell_hand=(-5, -4), bell_up=True, tail=2),
+        miko_pose(crouch=-1, fan_hand=(7, -5), fan=(-140, -40, 7), bell_hand=(-6, -6), bell_up=True, tail=3, wave=1,
+                  sparks=((-6, -13), (8, -12), (1, -15))),
+        miko_pose(crouch=0, fan_hand=(6, -2), fan=(-120, -60, 6), bell_hand=(-5, -3), bell_up=True, tail=2),
+        miko_pose(fan_hand=(6, 5), tail=2),
+    ]
+    rows["hurt"] = [
+        miko_pose(lean=-3, bob=1, feet=((-3, 0), (2, 1)), fan_hand=(4, 7), tail=0),
+        miko_pose(lean=-2, feet=((-3, 0), (2, 0)), fan_hand=(4, 7), tail=0),
+    ]
+    rows["down"] = [
+        miko_pose(crouch=4, lean=2, fan_hand=(7, 5)),
+        miko_pose(crouch=6, lean=4, fan_hand=(8, 6), bell_hand=(-2, 8)),
+        miko_pose(lying=True),
+    ]
+    rows["tap"] = [
+        miko_pose(bell_hand=(-4, -2), bell_up=True),
+        miko_pose(bell_hand=(-3, -5), bell_up=True, sparks=((-4, -12), (-1, -13), (-7, -11))),
+        miko_pose(bell_hand=(-4, -3), bell_up=True, tail=2),
+    ]
+    sneak = []
+    for i in range(6):
+        s = math.sin(i / 6 * math.tau)
+        sneak.append(miko_pose(crouch=2, lean=2,
+                               feet=((round(-2 * s), 1 if s < -0.5 else 0), (round(2 * s), 1 if s > 0.5 else 0)),
+                               fan_hand=(5, 6), bell_hand=(-3, 8), tail=1, wave=i % 2))
+    rows["sneak"] = sneak
+    return [[draw_miko(p) for p in rows[name]] for name in ROWS]
+
+
 def build():
     img = sheet(swordsman_frames(), FW, FH, 6)
     img.save(out_path("sprites", "swordsman.png"))
-    return img
+    mk = sheet(miko_frames(), FW, FH, 6)
+    mk.save(out_path("sprites", "miko.png"))
+    return img, mk
 
 
 if __name__ == "__main__":
     import sys
-    sw = build()
+    sw, mk = build()
     if len(sys.argv) > 1:
         preview(sw, sys.argv[1] + "/swordsman_preview.png", 4)
+        preview(mk, sys.argv[1] + "/miko_preview.png", 4)
     print("characters done")

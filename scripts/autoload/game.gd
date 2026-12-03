@@ -18,6 +18,7 @@ var resume_checkpoint := -1    ## 이어하기로 시작할 장승 번호 (-1 �
 var kills := 0
 var assassinations := 0
 var deaths := 0
+var coop_played := false       ## 이번 판에 2P 가 한 번이라도 들어왔나
 
 
 func _ready() -> void:
@@ -56,3 +57,9 @@ func on_enemy_killed(quiet: bool) -> void:
 
 func on_respawn() -> void:
 	deaths += 1
+
+
+## 2P 가 들어오거나 나갔다 (업적과 저장에 쓴다)
+func on_coop_changed(joined: bool) -> void:
+	if joined:
+		coop_played = true
