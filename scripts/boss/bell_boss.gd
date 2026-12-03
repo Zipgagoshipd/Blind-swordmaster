@@ -312,6 +312,7 @@ func _parried() -> void:
 	_make_sound("clang_parry", 12.0, 1.0, 0.0, 0.0)
 	Fx.hitstop(0.12)
 	Fx.shake(4.0)
+	Fx.flash(center(), SoundVision.COL_FLASH, 12.0, true)
 
 
 ## 떨어지기 직전의 떨림
@@ -349,6 +350,8 @@ func _land() -> void:
 	var at := Vector2(_bell_top.x, _floor_y - 2.0)
 	Fx.sparks(at + Vector2(-16, 0), SoundVision.COL_ENEMY, 8, Vector2(-1, -0.6), 100.0)
 	Fx.sparks(at + Vector2(16, 0), SoundVision.COL_ENEMY, 8, Vector2(1, -0.6), 100.0)
+	Fx.dust(at + Vector2(-14, 2), 9, -1.0)
+	Fx.dust(at + Vector2(14, 2), 9, 1.0)
 
 
 ## 바닥에 내려앉은 동안만 칠 수 있다.
@@ -442,6 +445,7 @@ func receive_hit(attacker: Player, dmg: int, kind: String) -> bool:
 		# 매달린 종은 칼이 튕겨 나온다
 		Sfx.play_at("clang_block", at, -4.0, 0.7)
 		Fx.sparks(at, SoundVision.COL_FLASH, 4, Vector2(side, -0.5), 70.0)
+		Fx.flash(at, SoundVision.COL_FLASH, 5.0)
 		_reveal(0.6, 0.7)
 		return false
 	hp -= dmg
@@ -451,6 +455,7 @@ func receive_hit(attacker: Player, dmg: int, kind: String) -> bool:
 	Fx.hitstop(0.07 if kind != "iaido" else 0.1)
 	Fx.shake(2.0)
 	Fx.sparks(at, SoundVision.COL_ENEMY, 10, Vector2(side, -0.4), 100.0)
+	Fx.flash(at, SoundVision.COL_ENEMY, 9.0)
 	if hp <= 0:
 		_defeat()
 	elif phase == 1 and hp * 2 <= max_hp:
@@ -468,6 +473,7 @@ func _defeat() -> void:
 		SoundVision.current.big_sound(0.8, 1.2)
 	Fx.hitstop(0.25)
 	Fx.shake(7.0)
+	Fx.flash(center(), SoundVision.COL_FLASH, 16.0, true)
 	# 불려 온 흉내 요괴도 흩어진다
 	for m in _summoned:
 		if is_instance_valid(m) and m.state != Enemy.State.DEAD:

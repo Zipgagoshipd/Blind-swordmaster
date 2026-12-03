@@ -366,6 +366,7 @@ func _land(fall_speed: float) -> void:
 		return
 	var k := clampf((fall_speed - 120.0) / 300.0, 0.0, 1.0)
 	make_noise(2.5 + 3.0 * k, 0.6 + 0.3 * k, 0.3 + 0.5 * k, "land", -10.0 + 8.0 * k)
+	Fx.dust(global_position, 3 + int(6.0 * k))
 
 
 func is_safe_ground() -> bool:
@@ -453,6 +454,7 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 	Fx.hitstop(0.08)
 	Fx.shake(4.0)
 	Fx.sparks(global_position + Vector2(0.0, -14.0), color(), 10)
+	Fx.flash(global_position + Vector2(0.0, -14.0), color(), 7.0)
 	if hp <= 0:
 		_go_down()
 

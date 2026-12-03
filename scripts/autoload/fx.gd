@@ -1,6 +1,7 @@
 extends Node
-## 손맛 효과: 잠깐 멈춤(히트스톱), 화면 흔들림, 색 갈라짐, 불꽃, 칼자국.
-## 불꽃과 칼자국은 소리 시야 가림막 위에 그려서 어둠 속에서도 보인다.
+## 손맛 효과: 잠깐 멈춤(히트스톱), 화면 흔들림, 색 갈라짐, 불꽃, 칼자국, 번쩍임, 흙먼지.
+## 불꽃, 칼자국, 번쩍임은 소리 시야 가림막 위에 그려서 어둠 속에서도 보인다.
+## 흙먼지는 가림막 아래에 그려서 소리가 비출 때만 보인다.
 
 var _stop_until := 0
 var _stopped := false
@@ -12,7 +13,7 @@ func _ready() -> void:
 
 ## 아주 잠깐 시간을 멈춘다 (60~100ms 권장). 겹치면 긴 쪽을 따른다. 길게 멈출수록 화면 색도 크게 갈라진다.
 func hitstop(seconds: float) -> void:
-	chroma(seconds * 4.0)
+	chroma(seconds * 2.5)
 	_stop_until = maxi(_stop_until, Time.get_ticks_msec() + int(seconds * 1000.0))
 	if not _stopped:
 		_stopped = true
@@ -63,3 +64,21 @@ func streak(from: Vector2, to: Vector2, color: Color, life := 0.22) -> void:
 	var t := SlashTrail.new()
 	Stage.current.effects.add_child(t)
 	t.set_streak(from, to, color, life)
+
+
+## 맞은 자리의 별빛. ring 이면 받아친 순간처럼 고리가 퍼진다.
+func flash(pos: Vector2, color: Color, size := 7.0, ring := false) -> void:
+	if Stage.current == null:
+		return
+	var f := ImpactFlash.new()
+	Stage.current.effects.add_child(f)
+	f.setup(pos, color, size, ring)
+
+
+## 발밑 흙먼지: 착지나 미끄러짐. dir 이 0 이면 양옆으로, 아니면 그쪽으로 날린다.
+func dust(pos: Vector2, amount := 6, dir := 0.0) -> void:
+	if Stage.current == null:
+		return
+	var d := DustPuff.new()
+	Stage.current.add_child(d)
+	d.burst(pos, amount, dir)

@@ -180,7 +180,7 @@ func big_sound(strength := 1.0, deaf_seconds := 2.5) -> void:
 		if is_instance_valid(l) and l.has_method("on_flash") and _on_screen((l as Node2D).global_position):
 			l.call("on_flash", strength)
 	Sfx.ring_ears(strength * 0.8)
-	Fx.chroma(strength * 0.7)
+	Fx.chroma(strength * 0.45)
 
 
 ## 무녀의 정화: 근처의 가짜 음파를 잠깐 다른 색으로 드러낸다.

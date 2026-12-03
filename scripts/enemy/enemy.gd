@@ -543,6 +543,7 @@ func receive_hit(attacker: Player, dmg: int, kind: String) -> bool:
 	Fx.hitstop(0.06)
 	Fx.shake(1.5)
 	Fx.sparks(at, SoundVision.COL_ENEMY, 8, Vector2(-side, -0.4), 90.0)
+	Fx.flash(at, SoundVision.COL_ENEMY, 6.0)
 	return true
 
 
@@ -558,6 +559,7 @@ func die(killer: Player, quiet: bool) -> void:
 		make_sound("hit_flesh", 2.5, 0.7, 0.0, -12.0)
 		Fx.hitstop(0.06)
 		Fx.sparks(at, SoundVision.COL_ENEMY, 5, Vector2.ZERO, 50.0)
+		Fx.flash(at, SoundVision.COL_ENEMY, 4.0)
 	else:
 		# 쨍: 넓게 드러난다
 		killer.make_noise(14.0, 1.0, 0.6, "clang_kill", 0.0, true, at)
@@ -565,6 +567,7 @@ func die(killer: Player, quiet: bool) -> void:
 		Fx.hitstop(0.09)
 		Fx.shake(3.0)
 		Fx.sparks(at, SoundVision.COL_FLASH, 14, Vector2.ZERO, 120.0)
+		Fx.flash(at, SoundVision.COL_FLASH, 11.0)
 	reveal(1.0, 1.8)
 	if Stage.current:
 		Stage.current.on_enemy_killed(self, quiet)

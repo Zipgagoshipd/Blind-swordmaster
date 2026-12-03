@@ -106,6 +106,8 @@ func _start_iaido() -> void:
 	velocity = Vector2(facing * iaido_speed, 0.0)
 	anim.play("iaido", true)
 	make_noise(9.0, 1.0, 0.7, "iaido", -1.0)
+	if is_on_floor():
+		Fx.dust(global_position, 7, -float(facing))
 
 
 func _update_dash(delta: float) -> void:
@@ -145,6 +147,7 @@ func on_parry(attacker: Node2D) -> void:
 	Fx.hitstop(0.1)
 	Fx.shake(3.0)
 	Fx.sparks(at, SoundVision.COL_FLASH, 16, Vector2(facing, -0.5), 130.0)
+	Fx.flash(at, SoundVision.COL_FLASH, 9.0, true)
 
 
 func on_block(attacker: Node2D) -> void:
@@ -154,6 +157,7 @@ func on_block(attacker: Node2D) -> void:
 	Fx.hitstop(0.05)
 	Fx.shake(1.5)
 	Fx.sparks(at, color(), 6, Vector2(facing, -0.3), 90.0)
+	Fx.flash(at, color(), 5.0)
 
 
 func cancel_actions() -> void:

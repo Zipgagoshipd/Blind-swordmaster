@@ -108,8 +108,8 @@ class Canvas:
             # 바깥 털일수록 일찍 끝나고, 가끔은 가운데 털도 끊긴다
             end = 1.0 - dry * (edge ** 1.2) * rng.uniform(0.3, 1.0)
             start = rng.uniform(0.0, 0.05) * edge
-            gap_at = rng.uniform(0.35, 0.95) if rng.random() < 0.35 * dry else -1.0
-            gap_len = rng.uniform(0.04, 0.12)
+            gap_at = rng.uniform(0.45, 0.95) if rng.random() < 0.45 * dry else -1.0
+            gap_len = rng.uniform(0.05, 0.14)
             hair_r = width * SS * 0.17
             for i, ((x, y), t) in enumerate(samples):
                 if t < start or t > end:
@@ -123,9 +123,11 @@ class Canvas:
                 n = math.hypot(dx, dy) or 1.0
                 nx, ny = -dy / n, dx / n
                 half = width * SS * 0.5 * profile(kind, t)
-                self.stamp(x + nx * o * half, y + ny * o * half, hair_r * (0.8 + 0.4 * profile(kind, t)))
+                # 먹이 마를수록 털이 가늘어져 획 뒤쪽에 갈라진 결(비백)이 드러난다
+                thin = 1.0 - dry * 0.6 * max(0.0, t - 0.35) ** 1.3
+                self.stamp(x + nx * o * half, y + ny * o * half, hair_r * (0.8 + 0.4 * profile(kind, t)) * thin)
 
-    def ring(self, cx, cy, rx, ry, width, rng, ox, oy, start_deg=-100, sweep=330):
+    def ring(self, cx, cy, rx, ry, width, rng, ox, oy, start_deg=-80, sweep=372):
         """ㅇ: 위에서 시작해 한 바퀴 돌고, 끝은 살짝 비운다."""
         pts = []
         for i in range(25):
@@ -143,16 +145,25 @@ class Canvas:
                     for sx in range(SS):
                         total += row[x * SS + sx]
                 cover = total / (SS * SS)
-                if cover >= 0.5:
+                if cover >= 0.55:
                     img.putpixel((x, y), (255, 255, 255, 255))
-                elif cover >= 0.22:
-                    img.putpixel((x, y), (120, 120, 120, 255))
+                elif cover >= 0.33:
+                    img.putpixel((x, y), (175, 175, 175, 255))
+                elif cover >= 0.16:
+                    img.putpixel((x, y), (95, 95, 95, 255))
         return img
+
+    def splash(self, rng, x, y, ox, oy, n=4, spread=5.0):
+        """붓을 뗄 때 튄 먹방울."""
+        for _ in range(n):
+            a = rng.uniform(0, math.tau)
+            d = rng.uniform(1.5, spread)
+            self.stamp((x + ox + math.cos(a) * d) * SS, (y + oy + math.sin(a) * d) * SS, rng.uniform(0.5, 1.1) * SS)
 
 
 def cheong(c, rng, ox, oy):
     """청: ㅊ + ㅓ + ㅇ"""
-    c.stroke([(17, 3), (19, 9)], 5.0, "dot", rng, ox, oy, dry=0.2)
+    c.stroke([(15, 1.5), (17.5, 5), (19.5, 9)], 4.6, "press", rng, ox, oy, dry=0.3)
     c.stroke([(5, 15), (17, 13.5), (30, 12)], 4.6, "press", rng, ox, oy, dry=0.5)
     c.stroke([(18, 15), (15, 22), (6, 31)], 4.4, "press", rng, ox, oy, dry=0.8)
     c.stroke([(17, 20), (24, 26), (32, 30)], 4.8, "press", rng, ox, oy, dry=0.7)
@@ -172,12 +183,44 @@ def geom(c, rng, ox, oy):
     c.stroke([(11, 54), (24, 54.5), (37, 54)], 4.2, "press", rng, ox, oy, dry=0.5)
 
 
+# 낙관 글자 '검': # 자리를 칼로 파낸다 (도장 안쪽 9x9)
+SEAL_GLYPH = [
+    ".........",
+    ".###..#..",
+    "...#..#..",
+    "...#.##..",
+    "......#..",
+    ".######..",
+    ".#....#..",
+    ".######..",
+    ".........",
+]
+
+
+def seal(img, x0, y0, size=11):
+    """낙관: 밝게 찍힌 네모 도장에 '검' 자를 파낸 모양. 귀퉁이는 닳아서 조금 떨어져 나갔다."""
+    px = img.load()
+    worn = {(0, 0), (size - 1, size - 1), (0, size - 1), (size - 1, 0), (0, 4), (size - 1, 7), (6, 0)}
+    for y in range(size):
+        for x in range(size):
+            if (x, y) in worn:
+                continue
+            edge = x in (0, size - 1) or y in (0, size - 1)
+            gx, gy = x - 1, y - 1
+            carved = 0 <= gx < 9 and 0 <= gy < 9 and SEAL_GLYPH[gy][gx] == "#"
+            v = 30 if carved else (235 if edge else 200)
+            px[x0 + x, y0 + y] = (v, v, v, 255)
+
+
 def main():
     rng = random.Random(1907)
     c = Canvas()
     cheong(c, rng, 3, 2)
     geom(c, rng, 3 + CELL + GAP - 12, 2)
+    c.splash(rng, 44, 43, 3, 2, 3, 4.0)
+    c.splash(rng, 37, 54, 3 + CELL + GAP - 12, 2, 4, 5.0)
     img = c.to_image()
+    seal(img, W - 13, H - 14)
     path = out_path("sprites", "title_logo.png")
     img.save(path)
     os.makedirs(os.path.join(ROOT, "tools", "_preview"), exist_ok=True)

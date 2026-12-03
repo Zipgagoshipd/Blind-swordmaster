@@ -30,7 +30,7 @@ void fragment() {
 
 	vec3 base;
 	if (aberration > 0.002) {
-		vec2 off = from_center * aberration * 0.018;
+		vec2 off = from_center * aberration * 0.011;
 		base = vec3(texture(screen_tex, uv + off).r, texture(screen_tex, uv).g, texture(screen_tex, uv - off).b);
 	} else {
 		base = texture(screen_tex, uv).rgb;

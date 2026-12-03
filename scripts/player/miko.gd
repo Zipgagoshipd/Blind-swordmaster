@@ -121,6 +121,7 @@ func on_parry(attacker: Node2D) -> void:
 	Fx.shake(2.5)
 	Fx.sparks(at, color(), 12, Vector2(facing, -0.6), 110.0)
 	Fx.sparks(at, SoundVision.COL_FLASH, 6, Vector2.ZERO, 60.0)
+	Fx.flash(at, color(), 8.0, true)
 
 
 func on_block(attacker: Node2D) -> void:
@@ -130,6 +131,7 @@ func on_block(attacker: Node2D) -> void:
 	Fx.hitstop(0.05)
 	Fx.shake(1.5)
 	Fx.sparks(at, color(), 5, Vector2(facing, -0.3), 80.0)
+	Fx.flash(at, color(), 5.0)
 
 
 func cancel_actions() -> void:
