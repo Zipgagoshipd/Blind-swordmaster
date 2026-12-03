@@ -5,7 +5,7 @@ extends Camera2D
 @export var follow_speed := 6.0     ## 클수록 빨리 따라붙는다
 @export var look_ahead := 28.0      ## 보는 쪽으로 미리 비추는 거리
 @export var look_ahead_speed := 2.5
-@export var vertical_offset := -18.0
+@export var vertical_offset := -30.0
 
 var stage: Stage
 var _look := 0.0

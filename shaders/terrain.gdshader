@@ -151,7 +151,7 @@ float fieldstone(vec2 p) {
 		}
 	}
 	if (f2 - f1 < 1.1) {
-		return 0.32;
+		return 0.27;
 	}
 	return p.y < c1.y - 1.0 ? 0.15 : 0.07;
 }
@@ -277,7 +277,8 @@ float ground(vec2 pc, ivec2 c, vec2 local) {
 
 	float depth = d - w;
 	float lum = exp(-depth / mix(2.2, 3.4, top)) * mix(0.2, 0.36, top);   // 먹 번짐
-	lum = max(lum, pattern(pc) * exp(-depth / 6.5));
+	// 땅속 결: 겉 가까이는 또렷하고 깊어질수록 옅어지지만 다 사라지지는 않는다
+	lum = max(lum, pattern(pc) * mix(0.45, 1.0, exp(-depth / 8.0)));
 	// 윗면 바로 아래에 묻힌 장식 (뿌리, 돌)
 	if (!solid(c + ivec2(0, -1))) {
 		float s = stamp(1, pc, c.x, c.y, c.y - 1, density.y, local.y - 0.5);
