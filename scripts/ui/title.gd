@@ -75,6 +75,7 @@ func _ready() -> void:
 	_make_logo()
 	_make_hero()
 	_make_ui()
+	add_child(PostFx.new())
 	add_child(Sfx.make_bed("wind_loop", -20.0))
 
 
@@ -117,16 +118,16 @@ func _make_logo() -> void:
 func _make_hero() -> void:
 	_hero = Sprite2D.new()
 	_hero.texture = HERO_SHEET
-	_hero.hframes = 6
+	_hero.hframes = 8
 	_hero.vframes = 11
-	_hero.offset = Vector2(0, -16)
+	_hero.offset = Vector2(0, -24)
 	_hero.material = INK
 	_hero.z_index = 150
 	_hero.position = HERO_AT
 	add_child(_hero)
 	_hero_anim = SheetAnimator.new(_hero, {
-		"idle": {"row": 0, "frames": 4, "fps": 5.0, "loop": true},
-		"tap": {"row": 9, "frames": 3, "fps": 14.0, "loop": false},
+		"idle": {"row": 0, "frames": 6, "fps": 6.0, "loop": true},
+		"tap": {"row": 9, "frames": 4, "fps": 16.0, "loop": false},
 	})
 	_hero_anim.finished.connect(func(_n: String) -> void: _hero_anim.play("idle"))
 	_hero_anim.play("idle")

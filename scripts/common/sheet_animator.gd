@@ -1,7 +1,7 @@
 class_name SheetAnimator
 extends RefCounted
 ## 스프라이트 시트의 한 줄을 애니메이션 하나로 돌린다.
-## 표 형식: {"이름": {"row": 행, "frames": 장수, "fps": 초당, "loop": 반복}}
+## 표 형식: {"이름": {"row": 행, "frames": 장수, "fps": 초당, "loop": 반복, "start": 시작 칸(없으면 0)}}
 
 signal finished(anim_name: String)
 
@@ -69,4 +69,4 @@ func set_frame_index(i: int) -> void:
 
 func _apply() -> void:
 	var a: Dictionary = table[current]
-	sprite.frame = int(a["row"]) * sprite.hframes + index
+	sprite.frame = int(a["row"]) * sprite.hframes + int(a.get("start", 0)) + index

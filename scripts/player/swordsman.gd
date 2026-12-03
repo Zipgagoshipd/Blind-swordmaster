@@ -36,10 +36,10 @@ var _tap_time := 0.0
 
 func animation_table() -> Dictionary:
 	var t := super.animation_table()
-	t["attack"] = {"row": 4, "frames": 5, "fps": 18.0, "loop": false}
+	t["attack"] = {"row": 4, "frames": 6, "fps": 20.0, "loop": false}
 	t["stance"] = {"row": 6, "frames": 1, "fps": 1.0, "loop": false}
-	t["iaido"] = {"row": 6, "frames": 5, "fps": 26.0, "loop": false}
-	t["tap"] = {"row": 9, "frames": 3, "fps": 14.0, "loop": false}
+	t["iaido"] = {"row": 6, "start": 1, "frames": 5, "fps": 26.0, "loop": false}
+	t["tap"] = {"row": 9, "frames": 4, "fps": 16.0, "loop": false}
 	return t
 
 

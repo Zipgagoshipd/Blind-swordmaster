@@ -1,5 +1,5 @@
 extends Node
-## 손맛 효과: 잠깐 멈춤(히트스톱), 화면 흔들림, 불꽃, 칼자국.
+## 손맛 효과: 잠깐 멈춤(히트스톱), 화면 흔들림, 색 갈라짐, 불꽃, 칼자국.
 ## 불꽃과 칼자국은 소리 시야 가림막 위에 그려서 어둠 속에서도 보인다.
 
 var _stop_until := 0
@@ -10,8 +10,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-## 아주 잠깐 시간을 멈춘다 (60~100ms 권장). 겹치면 긴 쪽을 따른다.
+## 아주 잠깐 시간을 멈춘다 (60~100ms 권장). 겹치면 긴 쪽을 따른다. 길게 멈출수록 화면 색도 크게 갈라진다.
 func hitstop(seconds: float) -> void:
+	chroma(seconds * 4.0)
 	_stop_until = maxi(_stop_until, Time.get_ticks_msec() + int(seconds * 1000.0))
 	if not _stopped:
 		_stopped = true
@@ -22,6 +23,12 @@ func _process(_delta: float) -> void:
 	if _stopped and Time.get_ticks_msec() >= _stop_until:
 		_stopped = false
 		Engine.time_scale = 1.0
+
+
+## 화면 가장자리 색이 잠깐 갈라진다 (0..1)
+func chroma(amount: float) -> void:
+	if PostFx.current:
+		PostFx.current.kick(amount)
 
 
 ## 화면 흔들림 (설정에서 끌 수 있다)

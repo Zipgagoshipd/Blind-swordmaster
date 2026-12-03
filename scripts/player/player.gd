@@ -120,14 +120,14 @@ func _ready() -> void:
 ## 행 번호는 tools/gen_characters.py 와 같아야 한다. 자식이 동작 애니메이션을 더한다.
 func animation_table() -> Dictionary:
 	return {
-		"idle": {"row": 0, "frames": 4, "fps": 5.0, "loop": true},
-		"walk": {"row": 1, "frames": 6, "fps": 10.0, "loop": true},
-		"run": {"row": 2, "frames": 6, "fps": 13.0, "loop": true},
+		"idle": {"row": 0, "frames": 6, "fps": 6.0, "loop": true},
+		"walk": {"row": 1, "frames": 8, "fps": 12.0, "loop": true},
+		"run": {"row": 2, "frames": 8, "fps": 15.0, "loop": true},
 		"jump": {"row": 3, "frames": 3, "fps": 1.0, "loop": false},
 		"block": {"row": 5, "frames": 2, "fps": 8.0, "loop": false},
 		"hurt": {"row": 7, "frames": 2, "fps": 8.0, "loop": false},
 		"down": {"row": 8, "frames": 3, "fps": 7.0, "loop": false},
-		"sneak": {"row": 10, "frames": 6, "fps": 7.0, "loop": true},
+		"sneak": {"row": 10, "frames": 8, "fps": 9.0, "loop": true},
 	}
 
 

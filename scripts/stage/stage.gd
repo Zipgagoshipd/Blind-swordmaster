@@ -94,6 +94,7 @@ func _ready() -> void:
 	_spawn_boss()
 	_setup_weather()
 	_setup_pause()
+	add_child(PostFx.new())
 	camera.setup(self, map)
 	Controls.join_requested.connect(_on_join_requested)
 	Controls.show_cursor(false)

@@ -4,7 +4,7 @@ extends Node2D
 ## 적은 지금 있는 곳이 아니라 마지막으로 들린 곳에 보인다.
 
 const POOL := 72
-const INK_MATERIAL := preload("res://shaders/ink_sprite.tres")
+const GHOST_MATERIAL := preload("res://shaders/ghost_sprite.tres")
 
 var _sprites: Array[Sprite2D] = []
 var _age := PackedFloat32Array()
@@ -19,7 +19,7 @@ func _ready() -> void:
 	_colors.resize(POOL)
 	for i in POOL:
 		var s := Sprite2D.new()
-		s.material = INK_MATERIAL
+		s.material = GHOST_MATERIAL
 		s.visible = false
 		add_child(s)
 		_sprites.append(s)

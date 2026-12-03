@@ -34,7 +34,7 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 - `scripts/ui` 처음 화면, 메뉴, 설정, 키 바꾸기, 멈춤, HUD, 끝 화면
 - `levels/*.txt` 글자로 그린 맵. 머리 주석에 글자 뜻이 있다
 - `data/stages/*.tres` 맵 파일, 그림 갈래, 날씨와 바탕 소리
-- `tools/` 임시 그림과 효과음 생성기 (Python 3 + Pillow), 맵 검사기
+- `tools/` 그림과 효과음 생성기 (Python 3 + Pillow + numpy), 맵 검사기. 사람 그림은 `tools/puppet.py` 의 뼈대 인형으로 자세를 잡아 굽는다
 - `tests/` 헤드리스 점검
 
 ## 맵 고치기

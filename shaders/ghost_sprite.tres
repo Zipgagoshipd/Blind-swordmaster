@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/ghost.gdshader" id="1_ghost"]
+
+[resource]
+shader = ExtResource("1_ghost")
+shader_parameter/solid = 0.6
+shader_parameter/fill_dark = 0.12
+shader_parameter/crumble = 1.0
