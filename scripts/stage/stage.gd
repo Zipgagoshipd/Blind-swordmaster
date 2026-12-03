@@ -5,6 +5,9 @@ extends Node2D
 const TILE := LevelMap.TILE
 const SWORDSMAN_SCENE := preload("res://scenes/player/swordsman.tscn")
 
+## 맵 글자 → 환경 소리 종류
+const AMBIENT_CODES := {"w": "chime", "o": "drip", "s": "stream", "t": "thunder"}
+
 static var current: Stage
 
 @export var data: StageData
@@ -20,6 +23,7 @@ var start_cell := Vector2i.ZERO
 @onready var platform_body: StaticBody2D = $PlatformBody
 @onready var entities: Node2D = $Entities
 @onready var players_root: Node2D = $Players
+@onready var vision: SoundVision = $Vision
 @onready var camera: GameCamera = $Camera
 
 
@@ -38,7 +42,10 @@ func _ready() -> void:
 	map = LevelMap.load_file(data.map_path)
 	if map == null:
 		return
+	vision.setup(map)
 	_build_level()
+	_spawn_ambient()
+	_spawn_spikes()
 	_spawn_players()
 	camera.setup(self, map)
 	Game.on_stage_ready(self)
@@ -55,6 +62,27 @@ func _build_level() -> void:
 	var starts := map.entities_with("P")
 	if not starts.is_empty():
 		start_cell = starts[0]["cell"]
+
+
+## 풍경, 물방울, 개울, 천둥
+func _spawn_ambient() -> void:
+	for e in map.entities:
+		var code: String = e["code"]
+		if not AMBIENT_CODES.has(code):
+			continue
+		var em := AmbientEmitter.new()
+		em.kind = AMBIENT_CODES[code]
+		em.position = map.cell_center(e["cell"])
+		entities.add_child(em)
+
+
+## 숨은 가시: 땅에는 그리지 않고, 지팡이·방울 소리가 닿을 때만 잔상으로 보인다.
+func _spawn_spikes() -> void:
+	for c in map.spikes:
+		var sp := SpikeTrap.new()
+		sp.cell = c
+		sp.position = map.cell_center(c)
+		entities.add_child(sp)
 
 
 func _spawn_players() -> void:

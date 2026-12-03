@@ -10,6 +10,8 @@ const TIMELINE := [
 	[40, KEY_D, true],
 	[90, KEY_SPACE, true],
 	[100, KEY_SPACE, false],
+	[120, KEY_L, true],
+	[124, KEY_L, false],
 	[160, KEY_SPACE, true],
 	[200, KEY_SPACE, false],
 	[260, KEY_SHIFT, true],
@@ -53,6 +55,8 @@ func _physics_process(_delta: float) -> void:
 			_fail("플레이어가 생기지 않음")
 			return
 		_start_x = p.global_position.x
+	if _frame == 140:
+		_check_staff_wave()
 	for step in TIMELINE:
 		if step[0] == _frame:
 			_send_key(step[1], step[2])
@@ -67,7 +71,21 @@ func _physics_process(_delta: float) -> void:
 			_fail("오른쪽으로 충분히 움직이지 않음")
 			return
 		print("SMOKE OK")
-		get_tree().quit(0)
+		Sfx.quit_game(0)
+
+
+## 지팡이 소리가 위쪽 일곱 칸까지 퍼져 그 칸이 밝아졌는지
+func _check_staff_wave() -> void:
+	var p := _player()
+	var vision := SoundVision.current
+	if p == null or vision == null:
+		_fail("소리 시야가 없음")
+		return
+	var probe := p.global_position + Vector2(0, -7 * LevelMap.TILE - 6)
+	var light := vision.light_at(probe)
+	print("지팡이 음파 밝기: %.2f" % light)
+	if light < 0.3:
+		_fail("지팡이 소리가 퍼지지 않음")
 
 
 func _player() -> Player:
@@ -86,4 +104,4 @@ func _send_key(keycode: Key, pressed: bool) -> void:
 
 func _fail(msg: String) -> void:
 	push_error("SMOKE FAIL: " + msg)
-	get_tree().quit(1)
+	Sfx.quit_game(1)

@@ -1,13 +1,18 @@
+@abstract
 class_name Player
 extends CharacterBody2D
-## 주인공 공통: 이동, 점프, 조용히 걷기, 달리기, 애니메이션.
-## 검객과 무녀가 이 클래스를 물려받아 공격/막기/소리/특수기만 바꾼다.
-
-signal jumped
-signal landed(fall_speed: float)
+## 주인공 공통: 이동, 점프, 조용히 걷기, 달리기, 발소리, 희미하게 보이는 모습.
+## 검객(Swordsman)과 무녀(Miko)가 물려받아 공격/막기/소리/특수기를 채운다.
 
 ## 발소리 크기를 정하는 걸음 단계
 enum Gait { QUIET, WALK, RUN }
+
+## 걸음마다 나는 소리. radius 는 음파가 퍼지는 칸 수, hear 는 적이 듣는 크기.
+const STEP := {
+	Gait.QUIET: {"radius": 1.2, "power": 0.3, "hear": 0.0, "sound": "step_quiet", "db": -18.0, "stride": 18.0},
+	Gait.WALK: {"radius": 3.0, "power": 0.6, "hear": 0.35, "sound": "step", "db": -9.0, "stride": 21.0},
+	Gait.RUN: {"radius": 5.0, "power": 0.8, "hear": 0.7, "sound": "step_run", "db": -3.0, "stride": 27.0},
+}
 
 @export var player_index := 0
 
@@ -31,6 +36,9 @@ enum Gait { QUIET, WALK, RUN }
 @export var coyote_time := 0.1
 @export var jump_buffer_time := 0.12
 
+@export_group("보이기")
+@export var faint_alpha := 0.38      ## 아무 소리도 없을 때의 희미한 정도
+
 var input: InputSlot
 var facing := 1
 var gait := Gait.WALK
@@ -46,6 +54,8 @@ var _was_on_floor := false
 var _fall_speed_peak := 0.0
 var _drop_timer := 0.0
 var _safe_timer := 0.0
+var _step_dist := 0.0
+var _prev_x := 0.0
 
 @onready var sprite: Sprite2D = $Sprite
 var anim: SheetAnimator
@@ -55,9 +65,17 @@ func _ready() -> void:
 	anim = SheetAnimator.new(sprite, animation_table())
 	anim.play("idle")
 	last_safe_position = global_position
+	_prev_x = global_position.x
 
 
-## 자식이 덮어쓴다. 행 번호는 tools/gen_characters.py 와 같아야 한다.
+## 공격, 막기, 소리, 특수기 입력 처리 (매 물리 프레임, 이동보다 먼저)
+@abstract func handle_actions(delta: float) -> void
+
+## 동작 중이면 그 애니메이션 이름, 아니면 ""
+@abstract func action_animation() -> String
+
+
+## 행 번호는 tools/gen_characters.py 와 같아야 한다. 자식이 동작 애니메이션을 더한다.
 func animation_table() -> Dictionary:
 	return {
 		"idle": {"row": 0, "frames": 4, "fps": 5.0, "loop": true},
@@ -68,11 +86,17 @@ func animation_table() -> Dictionary:
 	}
 
 
+## 소리 채널 (1P 청백, 2P 연보라)
+func channel() -> int:
+	return SoundVision.Ch.P1 if player_index == 0 else SoundVision.Ch.P2
+
+
 func _physics_process(delta: float) -> void:
 	if input == null:
 		return
-	var dir := _move_input()
 	_tick_timers(delta)
+	handle_actions(delta)
+	var dir := _move_input()
 	_horizontal(dir, delta)
 	_vertical(delta)
 	_corner_correction(delta)
@@ -81,6 +105,10 @@ func _physics_process(delta: float) -> void:
 	_after_move(vy_before)
 	_pick_animation(dir)
 	anim.update(delta)
+
+
+func _process(_delta: float) -> void:
+	_update_visibility()
 
 
 func _move_input() -> float:
@@ -107,16 +135,16 @@ func _tick_timers(delta: float) -> void:
 
 
 func _horizontal(dir: float, delta: float) -> void:
-	var quiet := input.is_quiet()
 	if dir != 0.0:
 		if signf(dir) == facing:
 			_move_hold += delta
 		else:
 			_move_hold = 0.0
-		facing = int(signf(dir))
+		if can_turn():
+			facing = int(signf(dir))
 	else:
 		_move_hold = 0.0
-	if quiet:
+	if input.is_quiet():
 		gait = Gait.QUIET
 	elif _move_hold >= run_after:
 		gait = Gait.RUN
@@ -143,6 +171,16 @@ func move_speed_scale() -> float:
 	return 1.0
 
 
+## 자식이 공격 중 뒤돌기 금지 등에 쓴다.
+func can_turn() -> bool:
+	return control_lock <= 0.0
+
+
+## 자식이 공격 중 점프 금지 등에 쓴다.
+func can_jump() -> bool:
+	return control_lock <= 0.0
+
+
 func _vertical(delta: float) -> void:
 	var g := gravity
 	if velocity.y > 0.0:
@@ -158,7 +196,7 @@ func _vertical(delta: float) -> void:
 		else:
 			velocity.y = -jump_speed
 			_jump_held = true
-			jumped.emit()
+			make_noise(1.5, 0.4, 0.15, "jump", -10.0)
 		_jump_buffer = 0.0
 		_coyote = 0.0
 	# 가변 점프: 일찍 떼면 낮게
@@ -168,11 +206,6 @@ func _vertical(delta: float) -> void:
 		_jump_held = false
 	if velocity.y >= 0.0:
 		_jump_held = false
-
-
-## 자식이 공격 중 점프 금지 등에 쓴다.
-func can_jump() -> bool:
-	return control_lock <= 0.0
 
 
 ## 조용히 걷기 + 점프: 발판 아래로 내려간다.
@@ -209,9 +242,10 @@ func _after_move(vy_before: float) -> void:
 	if not on_floor:
 		_fall_speed_peak = maxf(_fall_speed_peak, vy_before)
 	elif not _was_on_floor:
-		landed.emit(_fall_speed_peak)
+		_land(_fall_speed_peak)
 		_fall_speed_peak = 0.0
 	_was_on_floor = on_floor
+	_footsteps(on_floor)
 	# 안전한 땅 위치를 기억해 두었다가 떨어지면 돌아온다
 	if on_floor:
 		_safe_timer += get_physics_process_delta_time()
@@ -220,12 +254,49 @@ func _after_move(vy_before: float) -> void:
 			_safe_timer = 0.0
 
 
+## 걸은 거리만큼 발소리. 달리면 크고, 조용히 걸으면 거의 없다.
+func _footsteps(on_floor: bool) -> void:
+	var info: Dictionary = STEP[gait]
+	var stride: float = info["stride"]
+	if on_floor and absf(velocity.x) > 8.0:
+		_step_dist += absf(global_position.x - _prev_x)
+		if _step_dist >= stride:
+			_step_dist = 0.0
+			make_noise(info["radius"], info["power"], info["hear"], info["sound"], info["db"])
+	else:
+		# 멈췄다 다시 걸으면 첫 발소리가 금방 나게
+		_step_dist = maxf(_step_dist, stride * 0.6)
+	_prev_x = global_position.x
+
+
+func _land(fall_speed: float) -> void:
+	if fall_speed < 120.0:
+		return
+	var k := clampf((fall_speed - 120.0) / 300.0, 0.0, 1.0)
+	make_noise(2.5 + 3.0 * k, 0.6 + 0.3 * k, 0.3 + 0.5 * k, "land", -10.0 + 8.0 * k)
+
+
 ## 자식이 가시 옆 같은 곳을 걸러낸다.
 func is_safe_ground() -> bool:
 	return true
 
 
+## 소리를 낸다: 음파(보이는 것, 적이 듣는 것)와 실제 소리를 함께.
+func make_noise(radius: float, power: float, hear: float, sound := "", db := 0.0,
+		reveals_hidden := false, at := Vector2.INF) -> void:
+	var pos := global_position + Vector2(0.0, -6.0) if at == Vector2.INF else at
+	if SoundVision.current:
+		SoundVision.current.emit(pos, channel(), radius, power, hear, self, reveals_hidden)
+	if sound != "":
+		Sfx.play_at(sound, pos, db, randf_range(0.95, 1.05))
+
+
 func _pick_animation(dir: float) -> void:
+	sprite.flip_h = facing < 0
+	var action := action_animation()
+	if action != "":
+		anim.play(action)
+		return
 	if not is_on_floor():
 		var f := 0 if velocity.y < -60.0 else (1 if velocity.y < 80.0 else 2)
 		anim.play("jump")
@@ -240,7 +311,16 @@ func _pick_animation(dir: float) -> void:
 				anim.play("walk")
 	else:
 		anim.play("idle")
-	sprite.flip_h = facing < 0
+
+
+## 주인공만 늘 아주 희미하게 보인다. 주변이 소리로 밝으면 조금 더 또렷해진다.
+func _update_visibility() -> void:
+	var light := 1.0
+	if SoundVision.current:
+		light = SoundVision.current.light_at(global_position + Vector2(0.0, -12.0))
+	var c := SoundVision.channel_color(channel())
+	c.a = clampf(faint_alpha + 0.55 * light, faint_alpha, 1.0)
+	sprite.self_modulate = c
 
 
 ## 맵 밖으로 떨어졌을 때 마지막 안전한 땅으로 돌려놓는다.

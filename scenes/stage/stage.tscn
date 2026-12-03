@@ -1,7 +1,10 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/stage/stage.gd" id="1_stage"]
 [ext_resource type="Script" path="res://scripts/stage/game_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/vision/sound_vision.gd" id="3_vision"]
+[ext_resource type="Script" path="res://scripts/vision/vision_mask.gd" id="4_mask"]
+[ext_resource type="Script" path="res://scripts/vision/ghost_layer.gd" id="5_ghosts"]
 
 [node name="Stage" type="Node2D"]
 script = ExtResource("1_stage")
@@ -23,6 +26,17 @@ collision_mask = 0
 [node name="Entities" type="Node2D" parent="."]
 
 [node name="Players" type="Node2D" parent="."]
+
+[node name="Vision" type="Node2D" parent="."]
+script = ExtResource("3_vision")
+
+[node name="Mask" type="Node2D" parent="Vision"]
+z_index = 100
+script = ExtResource("4_mask")
+
+[node name="Ghosts" type="Node2D" parent="Vision"]
+z_index = 120
+script = ExtResource("5_ghosts")
 
 [node name="Camera" type="Camera2D" parent="."]
 process_callback = 0
