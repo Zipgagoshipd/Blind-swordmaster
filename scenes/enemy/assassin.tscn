@@ -1,0 +1,40 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy/assassin.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/assassin.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(10, 18)
+
+[node name="Assassin" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+max_hp = 1
+body_size = Vector2(12, 20)
+walk_speed = 30.0
+chase_speed = 105.0
+patrol_range = 0.0
+step_stride = 40.0
+step_radius = 0.9
+step_power = 0.35
+step_sound = "enemy_step_light"
+step_db = -20.0
+sense_range = 14.0
+alert_sound = ""
+attack_range = 28.0
+recover_time = 0.4
+attack_cooldown = 0.8
+lunge_speed = 110.0
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -9)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -16)
+hframes = 6
+vframes = 8

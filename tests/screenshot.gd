@@ -2,6 +2,7 @@ extends Node
 ## 화면 확인용: 스테이지를 띄우고 정한 프레임에 화면을 PNG로 남긴다. (그래픽 드라이버가 있어야 함)
 ## 실행: godot --path . res://tests/screenshot.tscn -- out=폴더 shots=60,120 hold=D@30-200,SPACE@80-95 stage=0 at=70,19 boom=90
 ##   hold 는 "키@시작-끝" 목록 (물리 프레임 기준), at 은 시작 칸, boom 은 큰 소리를 낼 프레임
+##   map=res://tests/arena.txt 로 다른 맵, enemy=b@14,10:-1 로 적을 세울 수 있다 (글자@칸:방향)
 
 const STAGE_SCENE := "res://scenes/stage/stage.tscn"
 
@@ -11,6 +12,8 @@ var _holds: Array[Dictionary] = []
 var _frame := 0
 var _at := Vector2i(-1, -1)
 var _boom := -1
+var _map := ""
+var _enemies: Array[String] = []
 
 
 func _ready() -> void:
@@ -39,8 +42,18 @@ func _ready() -> void:
 				_at = Vector2i(int(xy[0]), int(xy[1]))
 			"boom":
 				_boom = int(kv[1])
+			"map":
+				_map = kv[1]
+			"enemy":
+				_enemies.assign(kv[1].split(";"))
 	DirAccess.make_dir_recursive_absolute(_out)
-	add_child(load(STAGE_SCENE).instantiate())
+	var stage: Stage = load(STAGE_SCENE).instantiate()
+	if _map != "":
+		var data := StageData.new()
+		data.map_path = _map
+		data.theme = "bamboo"
+		stage.data = data
+	add_child(stage)
 
 
 func _physics_process(_delta: float) -> void:
@@ -49,6 +62,9 @@ func _physics_process(_delta: float) -> void:
 		for p in Stage.current.players:
 			p.global_position = Stage.current.map.cell_feet(_at)
 		Stage.current.camera.snap_to_target()
+	if _frame == 3 and Stage.current:
+		for spec in _enemies:
+			_spawn_enemy(spec)
 	if _frame == _boom and SoundVision.current:
 		SoundVision.current.big_sound(1.0, 2.5)
 	for h in _holds:
@@ -67,6 +83,19 @@ func _process(_delta: float) -> void:
 	_shots.remove_at(0)
 	if _shots.is_empty():
 		Sfx.quit_game()
+
+
+## "b@14,10:-1" → 산적을 (14,10) 칸에 왼쪽을 보게
+func _spawn_enemy(spec: String) -> void:
+	var code := spec.substr(0, 1)
+	var rest := spec.substr(2).split(":")
+	var xy := rest[0].split(",")
+	if not Stage.ENEMY_SCENES.has(code):
+		return
+	var e: Enemy = Stage.ENEMY_SCENES[code].instantiate()
+	e.facing = int(rest[1]) if rest.size() > 1 else -1
+	e.position = Stage.current.map.cell_feet(Vector2i(int(xy[0]), int(xy[1])))
+	Stage.current.entities.add_child(e)
 
 
 func _key(keycode: Key, pressed: bool) -> void:

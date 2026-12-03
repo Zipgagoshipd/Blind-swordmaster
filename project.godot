@@ -30,6 +30,7 @@ general/2d_panning_strength=1.0
 Settings="*res://scripts/autoload/settings.gd"
 Controls="*res://scripts/autoload/controls.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
+Fx="*res://scripts/autoload/fx.gd"
 Game="*res://scripts/autoload/game.gd"
 
 [display]

@@ -1,0 +1,39 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy/drum_yokai.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/drum_yokai.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(22, 30)
+
+[node name="DrumYokai" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+max_hp = 2
+body_size = Vector2(26, 34)
+walk_speed = 16.0
+chase_speed = 26.0
+patrol_range = 16.0
+step_stride = 30.0
+step_radius = 3.5
+step_power = 0.8
+step_db = -4.0
+max_climb = 1
+max_drop = 1
+draw_sound = "breath"
+attack_range = 40.0
+recover_time = 0.9
+lunge_speed = 0.0
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -15)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -24)
+hframes = 6
+vframes = 8

@@ -9,6 +9,7 @@ extends Camera2D
 
 var stage: Stage
 var _look := 0.0
+var _shake := 0.0      ## 흔들림 세기 (픽셀)
 
 
 func setup(owner_stage: Stage, map: LevelMap) -> void:
@@ -36,6 +37,22 @@ func _physics_process(delta: float) -> void:
 		_look = lerpf(_look, 0.0, 1.0 - exp(-delta * look_ahead_speed))
 	var next := global_position.lerp(_target_point(), 1.0 - exp(-delta * follow_speed))
 	global_position = next.round()
+	_update_shake(delta)
+
+
+## 흔들림을 더한다. 여러 번 겹쳐도 너무 커지지 않게 막는다.
+func add_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, 7.0)
+
+
+func _update_shake(delta: float) -> void:
+	if _shake <= 0.05:
+		offset = Vector2.ZERO
+		_shake = 0.0
+		return
+	offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized() * _shake
+	offset = offset.round()
+	_shake = move_toward(_shake, 0.0, delta * (10.0 + _shake * 6.0))
 
 
 func _target_point() -> Vector2:

@@ -32,6 +32,7 @@ var now := 1.0             ## 음파 시계. 0은 '밝아진 적 없음'이라 1
 var flash := 0.0           ## 큰 소리 섬광 0..1
 var deaf := 0.0            ## 귀 먹먹함 0..1 (클수록 음파가 작게 퍼진다)
 var ambient := 0.0         ## 바탕 밝기 (비 오는 날)
+var masking := 0.0         ## 빗소리가 적 발소리를 덮는 정도 0..1
 var fade_time := BASE_FADE
 var waves: Array[SoundWave] = []
 var listeners: Array[Node] = []   ## 음파가 닿으면 알려 줄 것들 (적, 함정)

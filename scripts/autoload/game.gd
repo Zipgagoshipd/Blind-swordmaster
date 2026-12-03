@@ -12,6 +12,12 @@ const FONT_PATHS: Array[String] = [
 
 var stage_index := 0
 var stage: Stage
+var resume_checkpoint := -1    ## 이어하기로 시작할 장승 번호 (-1 이면 스테이지 처음부터)
+
+## 이번 판 기록 (업적에 쓴다)
+var kills := 0
+var assassinations := 0
+var deaths := 0
 
 
 func _ready() -> void:
@@ -36,3 +42,17 @@ func current_stage_data() -> StageData:
 func on_stage_ready(s: Stage) -> void:
 	stage = s
 	Controls.in_menu = false
+
+
+func on_checkpoint(index: int) -> void:
+	resume_checkpoint = index
+
+
+func on_enemy_killed(quiet: bool) -> void:
+	kills += 1
+	if quiet:
+		assassinations += 1
+
+
+func on_respawn() -> void:
+	deaths += 1
