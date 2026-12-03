@@ -1,67 +1,58 @@
 extends Control
-## 끝 화면: 검은 바탕에 제목, 이번 판 기록. 아무 키나 누르면 처음 화면으로.
+## 끝 화면: 검은 바탕에 제목 글씨만 천천히 떠올랐다가 머문다.
+## 잠시 뒤에는 아무 키나 눌러 처음 화면으로 가고, 가만히 두어도 저절로 돌아간다.
 
-const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
+const LOGO := preload("res://assets/sprites/title_logo.png")
+const BACK := Color("050508")
 const LIGHT := Color("eef2f4")
 const LINE := Color("7d7d8c")
-const DIM := Color("34343f")
-const P1 := Color("bfe3ff")
+const RISE := 2.4          ## 글씨가 다 떠오르기까지
+const SKIP_AFTER := 2.5    ## 이보다 먼저 누른 키는 무시 (마지막 싸움에서 누르던 키)
+const AUTO_BACK := 14.0    ## 가만히 두면 이만큼 뒤 처음 화면으로
 
 var _t := 0.0
-var _rows: Array[PackedStringArray] = []
+var _leaving := false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	Controls.in_menu = true
-	_rows = [
-		PackedStringArray(["벤 적", str(Game.kills)]),
-		PackedStringArray(["소리 없이 벤 적", str(Game.assassinations)]),
-		PackedStringArray(["막아 낸 칼", str(Game.parries)]),
-		PackedStringArray(["쓰러진 횟수", str(Game.deaths)]),
-		PackedStringArray(["걸린 시간", Game.time_text()]),
-	]
 	Sfx.play("checkpoint_bell", -8.0, 0.7)
 
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _t >= AUTO_BACK:
+		_back()
 	queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _t < 2.5:
+	if _t < SKIP_AFTER:
 		return
 	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) \
 		or (event is InputEventJoypadButton and event.pressed) \
 		or (event is InputEventMouseButton and event.pressed)
 	if pressed:
-		set_process_unhandled_input(false)
-		Sfx.play("ui_select", -4.0)
-		Game.to_title()
+		_back()
+
+
+func _back() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	set_process_unhandled_input(false)
+	Sfx.play("ui_select", -4.0)
+	Game.to_title()
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("050508"))
-	var cx := size.x * 0.5
-	var a := clampf(_t / 1.2, 0.0, 1.0)
-	_center(Vector2(cx, 44), "청검", LIGHT, a, 24)
-	var w := 64.0 * clampf((_t - 0.4) / 1.0, 0.0, 1.0)
-	draw_rect(Rect2(roundf(cx - w * 0.5), 52, roundf(w), 1), Color(LINE, a))
-	_center(Vector2(cx, 68), "끝", LINE, a, 12)
-	var b := clampf((_t - 1.4) / 0.8, 0.0, 1.0)
-	var y := 96.0
-	for row in _rows:
-		draw_string(FONT, Vector2(cx - 74, y), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(LINE, b))
-		var vw := FONT.get_string_size(row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		draw_string(FONT, Vector2(roundf(cx + 74 - vw), y), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(P1, b))
-		y += 13.0
-	if _t > 2.5:
-		var blink := 0.55 + 0.45 * sin(_t * 2.4)
-		_center(Vector2(cx, 172), "아무 키나 누르면 처음으로", DIM.lerp(LINE, blink), 1.0, 12)
-
-
-func _center(at: Vector2, text: String, col: Color, a: float, font_size: int) -> void:
-	var w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string(FONT, Vector2(roundf(at.x - w * 0.5), at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(col, a))
+	draw_rect(Rect2(Vector2.ZERO, size), BACK)
+	var a := clampf(_t / RISE, 0.0, 1.0)
+	var at := ((size - LOGO.get_size()) * 0.5 + Vector2(0.0, -6.0)).round()
+	draw_texture(LOGO, at, Color(LIGHT, a * a))
+	# 글씨 아래 붓으로 그은 가는 선이 가운데에서 양옆으로 번진다
+	var w := 64.0 * clampf((_t - 0.8) / 1.4, 0.0, 1.0)
+	var y := at.y + LOGO.get_size().y + 6.0
+	draw_rect(Rect2(roundf(size.x * 0.5 - w * 0.5), y, roundf(w), 1), Color(LINE, a))

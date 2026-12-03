@@ -9,6 +9,7 @@ signal respawned   ## 모두 쓰러졌다가 장승 앞에서 다시 일어났�
 const TILE := LevelMap.TILE
 const SWORDSMAN_SCENE := preload("res://scenes/player/swordsman.tscn")
 const MIKO_SCENE := preload("res://scenes/player/miko.tscn")
+const STELE := preload("res://assets/sprites/stele.png")
 
 ## 맵 글자 → 환경 소리 종류
 const AMBIENT_CODES := {"w": "chime", "o": "drip", "s": "stream", "t": "thunder"}
@@ -21,7 +22,7 @@ const ENEMY_SCENES := {
 	"d": preload("res://scenes/enemy/drum_yokai.tscn"),
 }
 
-const HINT_CODES := "123456789"
+const STELE_CODES := "123456789"   ## 맵의 숫자 자리에는 옛 비석이 선다
 const RESPAWN_DELAY := 1.8
 const LEAVE_TIME := 1.1         ## 출구에 닿은 뒤 화면이 어두워지는 시간
 const RAIN_AMBIENT := 0.05      ## 비 오는 날 늘 보이는 윤곽 밝기
@@ -85,7 +86,7 @@ func _ready() -> void:
 	_build_level()
 	_spawn_ambient()
 	_spawn_spikes()
-	_spawn_hints()
+	_spawn_steles()
 	_spawn_exit()
 	_spawn_checkpoints()
 	_spawn_players()
@@ -97,13 +98,9 @@ func _ready() -> void:
 	Controls.join_requested.connect(_on_join_requested)
 	Controls.show_cursor(false)
 	Game.on_stage_ready(self)
-	# 어둠 속에서 천천히 밝아지며 마당 이름과 혼잣말
+	# 어둠 속에서 천천히 밝아진다
 	hud.fade = 1.0
 	_fade_in = 0.9
-	if Game.resume_checkpoint < 0:
-		hud.show_title(data.chapter, data.title)
-		if data.intro_line != "":
-			hud.say(data.intro_line, SoundVision.COL_P1, 4.0, 1.6)
 
 
 func _build_level() -> void:
@@ -175,17 +172,17 @@ func _spawn_spikes() -> void:
 		entities.add_child(sp)
 
 
-## 바위 글씨 비석 (맵의 숫자 1~9)
-func _spawn_hints() -> void:
+## 옛 비석 (맵의 숫자 1~9). 지형처럼 소리가 닿을 때만 보인다.
+func _spawn_steles() -> void:
 	for e in map.entities:
-		var code: String = e["code"]
-		var k := HINT_CODES.find(code)
-		if k < 0 or k >= data.hints.size():
+		if not STELE_CODES.contains(e["code"]):
 			continue
-		var stone := HintStone.new()
-		stone.text = data.hints[k]
+		var stone := Sprite2D.new()
+		stone.name = "Stele"
+		stone.texture = STELE
+		stone.offset = Vector2(0, -14)
 		stone.position = map.cell_feet(e["cell"])
-		entities.add_child(stone)
+		entities.add_child(stone, true)
 
 
 ## 출구 솟대
@@ -464,7 +461,7 @@ func is_leaving() -> bool:
 	return _leaving > 0.0 or _ending
 
 
-## 마지막 종을 울리고 대사가 끝났다: 천천히 어두워진 뒤 끝 화면으로
+## 마지막 종의 울림이 가라앉았다: 천천히 어두워진 뒤 끝 화면으로
 func finish_with_fade() -> void:
 	_ending = true
 	_leaving = LEAVE_TIME * 2.0

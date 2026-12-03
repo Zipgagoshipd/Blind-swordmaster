@@ -30,10 +30,10 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 - `scripts/autoload` 설정, 입력 장치 배정, 소리, 손맛 효과, 진행과 저장, 스팀
 - `scripts/vision` 소리 시야: 격자 위 음파 전파, 가림막 셰이더 값, 잔상
 - `scripts/player` `scripts/enemy` `scripts/boss` 검객과 무녀, 적 넷, 범종 요괴
-- `scripts/stage` 맵 읽기, 지형과 충돌, 장승, 바위 글씨, 솟대 출구, 비
+- `scripts/stage` 맵 읽기, 지형과 충돌, 장승, 비석, 솟대 출구, 비
 - `scripts/ui` 처음 화면, 메뉴, 설정, 키 바꾸기, 멈춤, HUD, 끝 화면
 - `levels/*.txt` 글자로 그린 맵. 머리 주석에 글자 뜻이 있다
-- `data/stages/*.tres` 마당 이름, 혼잣말, 바위 글씨 문구, 날씨
+- `data/stages/*.tres` 맵 파일, 그림 갈래, 날씨와 바탕 소리
 - `tools/` 임시 그림과 효과음 생성기 (Python 3 + Pillow), 맵 검사기
 - `tests/` 헤드리스 점검
 

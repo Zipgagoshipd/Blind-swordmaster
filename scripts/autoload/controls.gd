@@ -3,7 +3,6 @@ extends Node
 ## 키보드는 두 배치(kb1: A/D 쪽, kb2: 방향키+숫자패드), 패드는 장치 ID로 나눈다.
 ## 한 PC에 입력 장치 두 개로 돌아가는 구조라 스팀 Remote Play Together 에서도 그대로 된다.
 
-signal device_kind_changed(kind: String)  # "kb" 또는 "pad"
 signal join_requested(kind: String, device: int)  # 2P 참여 ("kb2" 또는 "pad")
 signal pause_requested(player_index: int)
 
@@ -78,7 +77,6 @@ const PAD_BUTTON_NAMES := {
 var bindings := {}               # 실제로 쓰는 배치 (기본값 + 사용자 변경)
 var slots: Array[InputSlot] = []
 var p1_pad := -1                 # 1P 가 쓰는 패드 (-1 이면 키보드만)
-var last_kind := "kb"            # 마지막으로 만진 장치 종류 (바위 글씨 표시에 쓴다)
 var in_menu := true              # 메뉴에서 만진 패드는 곧바로 1P 패드가 된다
 
 
@@ -185,7 +183,6 @@ func _input(event: InputEvent) -> void:
 		show_cursor(in_menu or get_tree().paused)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		_set_kind("kb")
 		show_cursor(false)
 		var key := (event as InputEventKey).physical_keycode
 		if in_menu:
@@ -198,7 +195,6 @@ func _input(event: InputEvent) -> void:
 		show_cursor(false)
 		var device: int = event.device
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and not in_menu:
-			_set_kind("pad")
 			if device == p1_pad:
 				pause_requested.emit(0)
 			elif slots[1].active and slots[1].pad == device:
@@ -229,24 +225,12 @@ func leave_slot() -> void:
 	s.clear()
 
 
-## 2P 가 참여할 때 누르는 것 (일시정지 메뉴에 적는다)
-func join_hint() -> String:
-	return "패드 Menu · 숫자패드 Enter"
-
-
 ## 패드를 만지면: 메뉴에서는 곧바로 1P 패드, 게임 중에는 1P 패드가 없을 때만 넘겨받는다.
 func _touch_pad(device: int) -> void:
-	_set_kind("pad")
 	if slots[1].active and slots[1].pad == device:
 		return
 	if in_menu or p1_pad < 0 or not Input.get_connected_joypads().has(p1_pad):
 		p1_pad = device
-
-
-func _set_kind(kind: String) -> void:
-	if kind != last_kind:
-		last_kind = kind
-		device_kind_changed.emit(kind)
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
@@ -338,23 +322,6 @@ func binding_text(layout: String, action: String) -> String:
 	for e in bindings.get(layout, {}).get(action, []):
 		parts.append(_one_label(e))
 	return " · ".join(parts)
-
-
-## 표시용 이름. 패드를 쓰는 중이면 패드 버튼 이름을 돌려준다.
-func action_label(action: String, player_index := 0) -> String:
-	if last_kind == "pad" and player_index == 0:
-		return binding_label("pad", action)
-	var layout := slots[player_index].kb_layout
-	if layout == "":
-		return binding_label("pad", action)
-	return binding_label(layout, action)
-
-
-func binding_label(layout: String, action: String) -> String:
-	var list: Array = bindings.get(layout, {}).get(action, [])
-	if list.is_empty():
-		return "-"
-	return _one_label(list[0])
 
 
 func _one_label(b: Dictionary) -> String:

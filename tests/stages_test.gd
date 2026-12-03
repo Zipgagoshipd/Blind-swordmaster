@@ -57,7 +57,7 @@ func _wait_stage(index: int) -> void:
 			break
 	_check(Game.stage_index == index and Game.stage != null, "%d번째 마당이 열리지 않음" % (index + 1))
 	await _frames(30)
-	print("%d. %s: 열림" % [index + 1, Game.stage.data.title])
+	print("%d. %s: 열림" % [index + 1, Game.stage.data.theme])
 
 
 ## 장승을 차례로 밟고 출구로
@@ -70,9 +70,9 @@ func _walk_stage(index: int) -> void:
 			digits += 1
 	var stones := 0
 	for n in stage.entities.get_children():
-		if n is HintStone:
+		if n.name.begins_with("Stele"):
 			stones += 1
-	_check(stones == digits, "바위 글씨 수가 맵과 다름 (%d / %d)" % [stones, digits])
+	_check(stones == digits, "비석 수가 맵과 다름 (%d / %d)" % [stones, digits])
 	_check(stage.backdrop.get_child_count() > 10, "배경 소품이 거의 없음")
 	# 맵에 적힌 순서가 아니라 시작 쪽(목적지에서 먼 쪽)부터 밟는다. 2인일 때 앞선 쪽이 뒤로 끌려가지 않게.
 	var order := stage.checkpoints.duplicate()
@@ -83,7 +83,7 @@ func _walk_stage(index: int) -> void:
 		await _frames(20)
 		_check(cp.active, "장승이 깨어나지 않음 (%d)" % cp.index)
 		_check(stage.checkpoint_index == cp.index, "장승이 다시 시작할 자리가 되지 않음")
-	print("  장승 %d개, 바위 글씨 %d개, 적 %d" % [stage.checkpoints.size(), stones, stage._alive.size()])
+	print("  장승 %d개, 비석 %d개, 적 %d" % [stage.checkpoints.size(), stones, stage._alive.size()])
 	var exits := stage.map.entities_with("X")
 	_check(not exits.is_empty(), "출구가 없음")
 	p.teleport_to(stage.map.cell_feet(exits[0]["cell"]))
@@ -181,7 +181,7 @@ func _boss_fight() -> void:
 	await _until(func() -> bool: return boss.state == BellBoss.State.CLEANSED, 400)
 	_check(boss.state == BellBoss.State.CLEANSED, "종이 맑아지지 않음")
 
-	# 5) 맑은 종을 친다 → 대사 → 끝 화면
+	# 5) 맑은 종을 친다 → 울림이 가라앉으면 끝 화면
 	p.teleport_to(Vector2(boss.center().x - 14.0, stage.map.cell_feet(Vector2i(14, 11)).y))
 	p.facing = 1
 	await _frames(5)
@@ -196,7 +196,7 @@ func _boss_fight() -> void:
 	print("  마지막 종: 됨")
 	await _until(func() -> bool: return get_tree().current_scene != null and get_tree().current_scene.name == "Ending", 1500)
 	_check(get_tree().current_scene.name == "Ending", "끝 화면으로 가지 않음")
-	print("  끝 화면: 됨 (벤 적 %d, 시간 %s)" % [Game.kills, Game.time_text()])
+	print("  끝 화면: 됨")
 	await _frames(200)
 	_key(KEY_ENTER, true)
 	await _frames(2)

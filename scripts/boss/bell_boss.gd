@@ -15,6 +15,7 @@ const MIMIC := preload("res://scenes/enemy/mimic.tscn")
 const BODY := Vector2(34.0, 44.0)       ## 맞는 범위 (종 몸통)
 const SPRITE_H := 48.0
 const REST_DROP := 3.5                 ## 매달려 있을 때 종 밑이 바닥에서 몇 칸 위인가
+const LAST_BELL_HOLD := 6.5            ## 마지막 종이 울린 뒤 끝 화면으로 넘어가기까지 (초)
 
 @export var base_hp := 10
 @export var coop_bonus_hp := 4
@@ -147,6 +148,8 @@ func _physics_process(delta: float) -> void:
 			_broken()
 		State.CLEANSED:
 			_cleansed(delta)
+		State.RUNG:
+			_rung()
 	_place_bell()
 
 
@@ -189,7 +192,6 @@ func _wake() -> void:
 	_set_state(State.IDLE)
 	_t = -0.6
 	_make_sound("bell_hum", 8.0, 0.9, 0.0, -2.0)
-	Stage.current.hud.say("...종이 숨을 쉰다.", SoundVision.COL_P1, 2.6)
 
 
 ## 매달려 웅웅거리며 다음 공격을 고른다.
@@ -475,7 +477,7 @@ func _defeat() -> void:
 	_summoned.clear()
 
 
-## 마지막 종소리: 산 전체가 호박빛으로 드러나고 끝의 대사.
+## 마지막 종소리: 산 전체가 호박빛으로 드러나고, 그 울림이 다 가라앉으면 끝 화면으로.
 func _ring_last(_by: Player) -> void:
 	_set_state(State.RUNG)
 	Sfx.play("temple_bell", 3.0, 1.0, "SFX")
@@ -488,19 +490,12 @@ func _ring_last(_by: Player) -> void:
 	for p in Stage.current.players:
 		p.control_lock = 999.0
 		p.cancel_actions()
-	var lines: Array[Dictionary] = [
-		{"text": "맑은 종소리가 산을 타고 내려간다.", "color": Color("7d7d8c"), "time": 3.6},
-		{"text": "이제야 제 소리를 내는구나.", "color": SoundVision.COL_P1, "time": 3.0},
-	]
-	if Stage.current.players.size() > 1:
-		lines.append({"text": "역병도 이 소리를 듣고 물러가겠지요.", "color": SoundVision.COL_P2, "time": 3.2})
-		lines.append({"text": "내려가세. 길은 이제 들린다.", "color": SoundVision.COL_P1, "time": 3.0})
-	else:
-		lines.append({"text": "산 아래까지 들리겠지. 그거면 됐다.", "color": SoundVision.COL_P1, "time": 3.2})
-	var hud := Stage.current.hud
-	hud.say_lines(lines)
-	await hud.lines_finished
-	Stage.current.finish_with_fade()
+
+
+## 종소리가 산 아래로 다 내려갈 때까지 기다렸다가 어두워진다.
+func _rung() -> void:
+	if _t >= LAST_BELL_HOLD and not Stage.current.is_leaving():
+		Stage.current.finish_with_fade()
 
 
 # ---------------------------------------------------------------- 듣기, 부르기

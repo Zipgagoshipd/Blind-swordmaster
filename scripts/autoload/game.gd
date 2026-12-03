@@ -25,23 +25,16 @@ var stage_index := 0
 var stage: Stage
 var resume_checkpoint := -1    ## 이어하기로 시작할 장승 번호 (-1 이면 스테이지 처음부터)
 
-## 이번 판 기록 (업적과 끝 화면에 쓴다)
-var kills := 0
+## 이번 판 기록 (업적에 쓴다)
 var assassinations := 0
 var parries := 0
 var deaths := 0
-var play_time := 0.0
 var coop_played := false       ## 이번 판에 2P 가 한 번이라도 들어왔나
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_fonts()
-
-
-func _process(delta: float) -> void:
-	if stage != null and is_instance_valid(stage) and not get_tree().paused:
-		play_time += delta
 
 
 ## 픽셀 글꼴은 흐리게 번지지 않게 계단 그대로 그린다.
@@ -62,11 +55,9 @@ func current_stage_data() -> StageData:
 
 ## 새 판: 기록을 지우고 첫 스테이지부터
 func new_game() -> void:
-	kills = 0
 	assassinations = 0
 	parries = 0
 	deaths = 0
-	play_time = 0.0
 	coop_played = Controls.slot(1).active
 	start_stage(0, -1)
 
@@ -77,11 +68,9 @@ func continue_game() -> void:
 	if data.is_empty():
 		new_game()
 		return
-	kills = int(data.get("kills", 0))
 	assassinations = int(data.get("assassinations", 0))
 	parries = int(data.get("parries", 0))
 	deaths = int(data.get("deaths", 0))
-	play_time = float(data.get("play_time", 0.0))
 	coop_played = bool(data.get("coop_played", false))
 	start_stage(int(data.get("stage", 0)), int(data.get("checkpoint", -1)))
 
@@ -145,7 +134,6 @@ func on_checkpoint(index: int) -> void:
 
 
 func on_enemy_killed(quiet: bool) -> void:
-	kills += 1
 	if quiet:
 		assassinations += 1
 		if assassinations >= 10:
@@ -180,11 +168,9 @@ func save_progress() -> void:
 		"version": SAVE_VERSION,
 		"stage": stage_index,
 		"checkpoint": resume_checkpoint,
-		"kills": kills,
 		"assassinations": assassinations,
 		"parries": parries,
 		"deaths": deaths,
-		"play_time": play_time,
 		"coop_played": coop_played,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -208,18 +194,3 @@ func read_save() -> Dictionary:
 func delete_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-
-
-## 이어하기 줄 옆에 쓸 글: "둘째 마당 · 비 오는 마을"
-func save_label() -> String:
-	var data := read_save()
-	if data.is_empty():
-		return ""
-	var d: StageData = load(STAGES[clampi(int(data["stage"]), 0, STAGES.size() - 1)])
-	return d.title
-
-
-## "12분 05초" 꼴
-func time_text() -> String:
-	var t := int(play_time)
-	return "%d분 %02d초" % [t / 60, t % 60]

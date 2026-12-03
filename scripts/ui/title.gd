@@ -1,5 +1,5 @@
 extends Node2D
-## 처음 화면. 어둠 속에 검객 하나가 서 있다. 아무 키나 누르면 지팡이를 두드리고,
+## 처음 화면. 어둠 속에 검객 하나가 서 있다. 잠시 뒤(아무 키나 누르면 곧바로) 지팡이를 두드리고,
 ## 그 소리가 퍼지며 대숲과 제목 글씨가 먹선으로 드러난 뒤 메뉴가 나온다.
 ## 메뉴: 이어하기, 새로하기, 설정, 끝내기. 키보드와 패드 모두로 고른다.
 ## 메뉴에 머무는 동안에도 검객은 가끔 지팡이를 두드린다.
@@ -26,14 +26,12 @@ const HERO_SHEET := preload("res://assets/sprites/swordsman.png")
 const BAMBOO := preload("res://assets/sprites/backdrop_bamboo.png")
 const JANGSEUNG := preload("res://assets/sprites/jangseung.png")
 const INK := preload("res://shaders/ink_sprite.tres")
-const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
-const FONT_SIZE := 12
-const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
 const VEIL := Color(Color("050508"), 0.88)
 
 const HERO_AT := Vector2(104, 160)
 const LOGO_AT := Vector2(160, 50)
 const MENU_TOP := 104.0
+const AUTO_REVEAL := 1.8      ## 아무것도 누르지 않아도 이만큼 지나면 첫 두드림
 const REVEAL_TIME := 1.0      ## 첫 두드림 뒤 메뉴가 나오기까지
 const MENU_FADE := 0.5
 const AUTO_TAP := 5.5         ## 메뉴에서 저절로 두드리는 간격
@@ -192,6 +190,9 @@ func _process(delta: float) -> void:
 	_hero_anim.update(delta)
 	_update_hero_light()
 	match mode:
+		Mode.WAIT:
+			if _t >= AUTO_REVEAL:
+				_first_tap()
 		Mode.REVEAL:
 			if _t >= REVEAL_TIME:
 				_open_menu()
@@ -234,9 +235,8 @@ func _open_menu() -> void:
 	_set_mode(Mode.MENU)
 	var has_save := Game.has_save()
 	var rows: Array[Dictionary] = [
-		{"id": "continue", "text": "이어하기", "kind": "button", "enabled": has_save,
-			"note": (Game.save_label() + "부터") if has_save else ""},
-		{"id": "new", "text": "새로하기", "kind": "button", "note": "2P 는 게임 중에: " + Controls.join_hint()},
+		{"id": "continue", "text": "이어하기", "kind": "button", "enabled": has_save},
+		{"id": "new", "text": "새로하기", "kind": "button"},
 		{"id": "settings", "text": "설정", "kind": "button"},
 		{"id": "quit", "text": "끝내기", "kind": "button"},
 	]
@@ -315,33 +315,9 @@ func _go() -> void:
 		Game.new_game()
 
 
-# ---------------------------------------------------------------- 글자
+# ---------------------------------------------------------------- 그리기
 
+## 설정을 여는 동안만 무대를 어둡게 덮는다
 func _draw_ui() -> void:
-	var ascent := FONT.get_ascent(FONT_SIZE)
-	match mode:
-		Mode.WAIT, Mode.REVEAL:
-			var a := (0.45 + 0.3 * sin(_t * 2.4)) if mode == Mode.WAIT else maxf(0.0, 0.6 - _t * 2.0)
-			_center("두드려라", 118.0 + ascent, Color(MenuList.COL_OFF, a))
-		Mode.MENU:
-			var note := str(menu.current_item().get("note", ""))
-			if note != "":
-				_center(note, 164.0 + ascent, Color(COL_NOTE, menu.alpha))
-			_version(ascent)
-		Mode.CONFIRM:
-			_center("이어하던 기록이 지워진다.", MENU_TOP - 2.0 + ascent, MenuList.COL_OFF)
-		Mode.SETTINGS:
-			_ui.draw_rect(Rect2(Vector2.ZERO, _ui.size), VEIL)
-
-
-func _version(ascent: float) -> void:
-	var v := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
-	var w := FONT.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	_ui.draw_string(FONT, Vector2(_ui.size.x - w - 4.0, 4.0 + ascent), v, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
-		Color(COL_NOTE, menu.alpha * 0.8))
-
-
-func _center(text: String, baseline: float, col: Color) -> void:
-	var tw := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	_ui.draw_string(FONT, Vector2(floorf((_ui.size.x - tw) * 0.5), baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		FONT_SIZE, col)
+	if mode == Mode.SETTINGS:
+		_ui.draw_rect(Rect2(Vector2.ZERO, _ui.size), VEIL)

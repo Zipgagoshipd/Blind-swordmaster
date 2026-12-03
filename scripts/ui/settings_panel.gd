@@ -5,10 +5,6 @@ extends Control
 
 signal closed
 
-const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
-const FONT_SIZE := 12
-const COL_HEAD := Color("7d7d8c")
-const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
 const VOLUME_STEP := 0.1
 
 var list: MenuList
@@ -20,7 +16,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list = MenuList.new()
 	list.centered = false
-	list.top = 44.0
 	list.row_h = 15
 	list.label_x = 92.0
 	list.value_x = 228.0
@@ -48,16 +43,14 @@ func _refresh() -> void:
 	var rows: Array[Dictionary] = [
 		{"id": "master", "text": "전체 소리", "kind": "slider", "value": Settings.master_volume},
 		{"id": "sfx", "text": "효과음", "kind": "slider", "value": Settings.sfx_volume},
-		{"id": "shake", "text": "화면 흔들림", "kind": "toggle", "value": Settings.screen_shake,
-			"note": "칼이 부딪히고 큰 소리가 날 때"},
-		{"id": "afterimage", "text": "잔상 길게", "kind": "toggle", "value": Settings.long_afterimage,
-			"note": "소리가 지나간 윤곽과 잔상이 오래 남는다"},
-		{"id": "fullscreen", "text": "전체 화면", "kind": "toggle", "value": Settings.fullscreen,
-			"note": "F11 로도 바꿀 수 있다"},
-		{"id": "keys", "text": "키 바꾸기", "kind": "button", "note": "키보드 1P·2P, 패드"},
+		{"id": "shake", "text": "화면 흔들림", "kind": "toggle", "value": Settings.screen_shake},
+		{"id": "afterimage", "text": "잔상 길게", "kind": "toggle", "value": Settings.long_afterimage},
+		{"id": "fullscreen", "text": "전체 화면", "kind": "toggle", "value": Settings.fullscreen},
+		{"id": "keys", "text": "키 바꾸기", "kind": "button"},
 		{"id": "back", "text": "돌아가기", "kind": "button"},
 	]
 	list.set_items(rows)
+	list.top = floorf((get_viewport_rect().size.y - rows.size() * list.row_h) * 0.5)
 
 
 func _on_adjusted(id: String, step: int) -> void:
@@ -110,24 +103,3 @@ func _close() -> void:
 
 func _tick() -> void:
 	Sfx.play("drip", -12.0, 0.9)
-
-
-func _process(_delta: float) -> void:
-	if visible:
-		queue_redraw()
-
-
-func _draw() -> void:
-	if keys.visible:
-		return
-	var ascent := FONT.get_ascent(FONT_SIZE)
-	_center("설정", 18.0 + ascent, COL_HEAD)
-	draw_rect(Rect2(floorf(size.x * 0.5 - 40.0), 34, 80, 1), MenuList.COL_DISABLED)
-	var note := str(list.current_item().get("note", ""))
-	if note != "":
-		_center(note, 160.0 + ascent, COL_NOTE)
-
-
-func _center(text: String, baseline: float, col: Color) -> void:
-	var tw := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	draw_string(FONT, Vector2(floorf((size.x - tw) * 0.5), baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)

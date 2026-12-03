@@ -17,7 +17,6 @@ var _failed := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var data := StageData.new()
-	data.title = "경기장"
 	data.map_path = "res://tests/arena.txt"
 	data.theme = "bamboo"
 	stage = STAGE_SCENE.instantiate()

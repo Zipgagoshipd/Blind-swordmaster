@@ -8,7 +8,6 @@ extends Control
 ##   kind    "button" 누르기 / "toggle" 켬·끔 / "slider" 0..1 열 칸 / "choice" 좌우로 고르는 글자
 ##   value   toggle 은 bool, slider 는 float, choice 는 보이는 글자
 ##   enabled 못 고르면 false
-##   note    고르고 있을 때 아래에 보여 줄 짧은 설명
 
 signal chosen(id: String)
 signal adjusted(id: String, step: int)
@@ -33,7 +32,7 @@ var top := 0.0
 var label_x := 0.0      ## 두 칸 정렬: 이름의 왼쪽
 var value_x := 0.0      ## 두 칸 정렬: 값의 오른쪽 끝
 var alpha := 1.0        ## 나타나고 사라질 때
-var waiting_row := -1   ## 키 바꾸기에서 입력을 기다리는 줄 (값 자리에 "누르세요")
+var waiting_row := -1   ## 키 바꾸기에서 입력을 기다리는 줄 (값 자리에 깜빡이는 밑줄)
 var input := MenuInput.new()
 
 var _blink := 0.0
@@ -257,7 +256,7 @@ func _draw_value(it: Dictionary, i: int, y: float, ascent: float, col: Color, se
 	var kind: String = it.get("kind", "button")
 	if i == waiting_row:
 		if fmod(_blink, 0.8) < 0.55:
-			_right_text("누르세요", y, ascent, COL_ON * Color(1, 1, 1, alpha))
+			draw_rect(Rect2(value_x - 8.0, y + ascent, 8.0, 1.0), COL_ON * Color(1, 1, 1, alpha))
 		return
 	match kind:
 		"toggle":

@@ -2,13 +2,8 @@ class_name PauseMenu
 extends Control
 ## 일시정지: 계속하기, 설정, 2P 나가기, 처음 화면으로.
 ## Esc 나 패드 Menu 버튼으로 열고, 창이 포커스를 잃거나 스팀 오버레이가 열려도 저절로 열린다.
-## 2P 가 없을 때는 아래에 2P 참여 방법을 적어 둔다.
 
-const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
-const FONT_SIZE := 12
 const VEIL := Color(Color("050508"), 0.9)
-const COL_HEAD := Color("7d7d8c")
-const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
 
 var stage: Stage
 var list: MenuList
@@ -21,7 +16,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	list = MenuList.new()
-	list.top = 76.0
 	list.row_h = 15
 	add_child(list)
 	list.chosen.connect(_on_chosen)
@@ -61,7 +55,7 @@ func open() -> void:
 		return
 	visible = true
 	get_tree().paused = true
-	# 마당 이름이나 혼잣말이 메뉴 글자와 겹치지 않게 HUD 는 잠깐 숨긴다
+	# 메뉴만 보이게 HUD 는 잠깐 숨긴다
 	stage.hud.visible = false
 	settings.visible = false
 	list.visible = true
@@ -89,6 +83,8 @@ func _rebuild() -> void:
 		rows.append({"id": "leave", "text": "2P 나가기", "kind": "button"})
 	rows.append({"id": "title", "text": "처음 화면으로", "kind": "button"})
 	list.set_items(rows, false)
+	# 줄 수에 맞춰 화면 가운데에
+	list.top = floorf((get_viewport_rect().size.y - rows.size() * list.row_h) * 0.5)
 
 
 func _on_chosen(id: String) -> void:
@@ -115,24 +111,5 @@ func _on_settings_closed() -> void:
 	list.activate()
 
 
-func _process(_delta: float) -> void:
-	if visible:
-		queue_redraw()
-
-
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), VEIL)
-	if settings.visible:
-		return
-	var ascent := FONT.get_ascent(FONT_SIZE)
-	if stage and stage.data:
-		_center(stage.data.chapter, 34.0 + ascent, COL_HEAD)
-		_center(stage.data.title, 49.0 + ascent, MenuList.COL_OFF)
-	draw_rect(Rect2(floorf(size.x * 0.5 - 40.0), 66, 80, 1), MenuList.COL_DISABLED)
-	if stage and stage.players.size() < 2:
-		_center("2P 참여: " + Controls.join_hint(), 158.0 + ascent, COL_NOTE)
-
-
-func _center(text: String, baseline: float, col: Color) -> void:
-	var tw := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	draw_string(FONT, Vector2(floorf((size.x - tw) * 0.5), baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)

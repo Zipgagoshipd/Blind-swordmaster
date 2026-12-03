@@ -1,24 +1,16 @@
 class_name KeyBindPanel
 extends Control
 ## 키 바꾸기: 키보드 1P, 키보드 2P, 패드 배치를 동작마다 다시 정한다.
-## 줄을 고르고 누르면 "누르세요"가 깜빡이고, 다음에 누른 키(패드 버튼)가 그 동작이 된다.
+## 줄을 고르고 누르면 값 자리에 밑줄이 깜빡이고, 다음에 누른 키(패드 버튼)가 그 동작이 된다.
 ## 같은 배치에서 이미 쓰던 키면 두 동작이 키를 맞바꾼다. 1P 와 2P 키보드 키는 겹칠 수 없다.
+## 쓸 수 없는 키를 누르면 둔한 쇳소리만 나고 계속 기다린다.
 
 signal closed
-
-const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
-const FONT_SIZE := 12
-const COL_HEAD := Color("7d7d8c")
-const COL_NOTE := Color(Color("7d7d8c"), 0.6)   ## 회색을 옅게 (팔레트 안에서)
-const COL_WARN := Color("f0a830")
-const MESSAGE_TIME := 2.2
 
 var layout := "kb1"
 var list: MenuList
 
 var _waiting := ""          ## 입력을 기다리는 동작 ("" 이면 안 기다림)
-var _message := ""
-var _message_t := 0.0
 
 
 func _ready() -> void:
@@ -26,7 +18,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list = MenuList.new()
 	list.centered = false
-	list.top = 32.0
 	list.row_h = 13
 	list.label_x = 84.0
 	list.value_x = 240.0
@@ -41,30 +32,21 @@ func open() -> void:
 	visible = true
 	_waiting = ""
 	list.waiting_row = -1
-	_message = ""
 	_rebuild(false)
 	list.activate()
 
 
 func _rebuild(keep := true) -> void:
 	var rows: Array[Dictionary] = [
-		{"id": "layout", "text": "배치", "kind": "choice", "value": Controls.LAYOUT_NAMES[layout],
-			"note": "좌우로 바꾼다  (Q·E / LB·RB)"},
+		{"id": "layout", "text": "배치", "kind": "choice", "value": Controls.LAYOUT_NAMES[layout]},
 	]
 	for action in Controls.ACTIONS:
 		rows.append({"id": action, "text": Controls.ACTION_NAMES[action], "kind": "button",
 			"value": Controls.binding_text(layout, action)})
-	rows.append({"id": "reset", "text": "기본값으로", "kind": "button", "note": "이 배치를 처음대로 되돌린다"})
+	rows.append({"id": "reset", "text": "기본값으로", "kind": "button"})
 	rows.append({"id": "back", "text": "돌아가기", "kind": "button"})
 	list.set_items(rows, keep)
-
-
-func _process(delta: float) -> void:
-	if _message_t > 0.0:
-		_message_t -= delta
-		if _message_t <= 0.0:
-			_message = ""
-	queue_redraw()
+	list.top = floorf((get_viewport_rect().size.y - rows.size() * list.row_h) * 0.5)
 
 
 func _on_chosen(id: String) -> void:
@@ -116,11 +98,9 @@ func _input(event: InputEvent) -> void:
 			return
 		if layout == "pad":
 			return
-		if Controls.RESERVED_KEYS.has(key):
-			_say("그 키는 쓸 수 없다 (멈춤·2P 참여·전체 화면)")
-			return
-		if Controls.key_taken_by_other(layout, key):
-			_say("%s 쪽에서 쓰는 키다" % ("2P" if layout == "kb1" else "1P"))
+		# 멈춤·2P 참여·전체 화면 키, 다른 쪽 키보드가 쓰는 키는 받지 않는다
+		if Controls.RESERVED_KEYS.has(key) or Controls.key_taken_by_other(layout, key):
+			_refuse()
 			return
 		_bind({"key": key})
 	elif event is InputEventJoypadButton and event.pressed:
@@ -157,32 +137,5 @@ func _stop_waiting() -> void:
 	list.input.reset()
 
 
-func _say(text: String) -> void:
-	_message = text
-	_message_t = MESSAGE_TIME
+func _refuse() -> void:
 	Sfx.play("clang_block", -16.0, 0.8)
-
-
-# ---------------------------------------------------------------- 그리기
-
-func _draw() -> void:
-	var ascent := FONT.get_ascent(FONT_SIZE)
-	var w := size.x
-	_center("키 바꾸기", 10.0 + ascent, COL_HEAD)
-	draw_rect(Rect2(floorf(w * 0.5 - 40.0), 25, 80, 1), MenuList.COL_DISABLED)
-	var note := ""
-	var col := COL_NOTE
-	if _message != "":
-		note = _message
-		col = COL_WARN
-	elif _waiting != "":
-		note = "Esc 나 패드 Menu 로 그만둔다"
-	else:
-		note = str(list.current_item().get("note", ""))
-	if note != "":
-		_center(note, 166.0 + ascent, col)
-
-
-func _center(text: String, baseline: float, col: Color) -> void:
-	var tw := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	draw_string(FONT, Vector2(floorf((size.x - tw) * 0.5), baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)

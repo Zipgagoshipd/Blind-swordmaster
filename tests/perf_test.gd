@@ -64,11 +64,11 @@ func _run() -> void:
 func _measure(index: int, boss_fight: bool) -> void:
 	var stage := Game.stage
 	var p := stage.players[0]
-	var title := stage.data.title
+	var label := stage.data.theme
 	if boss_fight:
 		# 종루 마당 한가운데에 오르면 종이 깨어난다 (stages_test 와 같은 자리)
 		p.teleport_to(stage.map.cell_feet(Vector2i(14, 11)))
-		title += " (범종 요괴와 싸움)"
+		label += " (범종 요괴와 싸움)"
 	elif not stage.checkpoints.is_empty():
 		p.teleport_to(stage.checkpoints[0].global_position)
 	p.invincible = 999.0
@@ -96,9 +96,9 @@ func _measure(index: int, boss_fight: bool) -> void:
 	var phys := _stats(log["phys"])
 	var proc := _stats(log["proc"])
 	print("%d. %s: physics 가운데 %.2fms 상위1%% %.2fms 최대 %.2fms / process 가운데 %.2fms 상위1%% %.2fms 최대 %.2fms / 음파 최대 %d개" \
-			% [index + 1, title, phys[0], phys[1], phys[2], proc[0], proc[1], proc[2], most_waves])
-	_check(phys[1] < PHYS_P99_MS, "%s physics 상위 1%% %.2fms 가 너무 큼" % [title, phys[1]])
-	_check(proc[1] < PROC_P99_MS, "%s process 상위 1%% %.2fms 가 너무 큼" % [title, proc[1]])
+			% [index + 1, label, phys[0], phys[1], phys[2], proc[0], proc[1], proc[2], most_waves])
+	_check(phys[1] < PHYS_P99_MS, "%s physics 상위 1%% %.2fms 가 너무 큼" % [label, phys[1]])
+	_check(proc[1] < PROC_P99_MS, "%s process 상위 1%% %.2fms 가 너무 큼" % [label, proc[1]])
 
 
 ## [가운데 값, 상위 1%, 최댓값]

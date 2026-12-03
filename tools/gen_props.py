@@ -1,4 +1,4 @@
-"""소품 생성기: 장승(체크포인트), 바위 글씨 비석, 솟대(출구), 종루의 범종(보스).
+"""소품 생성기: 장승(체크포인트), 옛 비석, 솟대(출구), 종루의 범종(보스).
 
 월드에 그려지는 것이라 소리가 지나갈 때만 윤곽이 드러난다.
 값 255는 먹선, 낮은 값은 안쪽 면. 회색조로만 그린다.
@@ -48,8 +48,8 @@ def jangseung(active):
     return L.render()
 
 
-def hint_stone():
-    """바위 글씨 비석: 둥근 머리의 돌판에 세로 글줄이 새겨져 있다."""
+def stele():
+    """비석: 둥근 머리의 돌판. 닳아서 결만 남은 세로 홈이 있다."""
     W, H = 20, 28
     L = Layered(W, H)
     L.ellipse(3, 2, 16, 12)
@@ -129,9 +129,9 @@ def build():
     img = sheet([[jangseung(False), jangseung(True)]], 16, 32, 2)
     img.save(out_path("sprites", "jangseung.png"))
     out["jangseung"] = img
-    img = hint_stone()
-    img.save(out_path("sprites", "hint_stone.png"))
-    out["hint_stone"] = img
+    img = stele()
+    img.save(out_path("sprites", "stele.png"))
+    out["stele"] = img
     img = sotdae()
     img.save(out_path("sprites", "sotdae.png"))
     out["sotdae"] = img
