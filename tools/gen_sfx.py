@@ -4,7 +4,7 @@ assets/sfx/ 에 44.1kHz 16비트 모노 WAV 를 만든다.
 나중에 녹음한 소리로 바꿀 때는 같은 이름의 파일만 덮어쓰면 된다.
 반복 재생하는 소리(_loop)는 끝과 처음이 이어지게 겹쳐 만든다.
 
-실행: python3 tools/gen_sfx.py
+실행: python3 tools/gen_sfx.py [묶음 이름...]
 """
 import math
 import os
@@ -388,6 +388,149 @@ def gen_enemy():
     write("drum", reverb(out, room=0.9, wet=0.35, tail=1.2))
 
 
+# ---------------------------------------------------------------- 새 요괴 다섯
+
+def gen_yokai():
+    rng = random.Random(53)
+
+    # 도깨비: 방망이를 치켜들 때 으르렁, 눈치챘을 때 낮은 웃음, 내려칠 때 쿵
+    n = int(0.46 * SR)
+    growl = saw(0.46, lambda t: 64.0 + 60.0 * (t / 0.46) ** 1.4, rng, 0.08)
+    growl = bandpass(growl, lambda t: 380.0 + 300.0 * t / 0.46, 1.3)
+    breath = bandpass(noise(n, rng), 700.0, 0.8)
+    out = []
+    mix_into(out, growl, 0.0, 1.0)
+    mix_into(out, breath, 0.0, 0.35)
+    out = [x * min(1.0, (i / n) * 1.6) ** 1.2 * (0.75 + 0.25 * math.sin(TAU * 18 * i / SR)) for i, x in enumerate(out)]
+    write("dokkaebi_roar", fade_tail(out), 0.85)
+
+    out = []
+    for k in range(3):
+        f0 = 128.0 - 14.0 * k
+        v = saw(0.13, lambda t, f0=f0: f0 * (1.0 + 0.3 * math.exp(-30.0 * t)), rng, 0.04)
+        v = bandpass(v, 650.0 - 60.0 * k, 2.0)
+        v = [x * math.sin(math.pi * i / len(v)) for i, x in enumerate(v)]
+        mix_into(out, v, 0.17 * k, 1.0 - 0.15 * k)
+    write("dokkaebi_laugh", reverb(out, room=0.8, wet=0.25, tail=0.4), 0.7)
+
+    thud = sine_sweep(0.7, 92.0, 38.0, 6.0, curve=0.4)
+    crack = partials(0.4, 310.0, [1.0, 2.31, 3.72], [16.0, 22.0, 30.0], [0.7, 0.45, 0.3])
+    n = int(0.12 * SR)
+    burst = apply_env(lowpass(noise(n, rng), 1100.0), env_exp(n, 40.0))
+    out = []
+    mix_into(out, thud, 0.0, 1.0)
+    mix_into(out, crack, 0.0, 0.8)
+    mix_into(out, burst, 0.0, 0.9)
+    write("club_smash", reverb(out, room=0.86, wet=0.3, tail=0.8))
+
+    # 창귀: 덤비기 전 길게 우는 소리, 떠돌 때 낮게 앓는 소리
+    n = int(0.5 * SR)
+    wail = []
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        f = 480.0 + 520.0 * (t / 0.5) ** 0.8 + 18.0 * math.sin(TAU * 6.5 * t)
+        ph += TAU * f / SR
+        wail.append(math.sin(ph) + 0.3 * math.sin(2.0 * ph))
+    air = bandpass(noise(n, rng), 1800.0, 1.2)
+    out = []
+    mix_into(out, wail, 0.0, 0.7)
+    mix_into(out, air, 0.0, 0.5)
+    out = [x * min(1.0, i / n * 2.2) for i, x in enumerate(out)]
+    write("wraith_wail", reverb(fade_tail(out), room=0.9, wet=0.4, tail=0.8), 0.8)
+
+    n = int(1.1 * SR)
+    moan_air = bandpass(noise(n, rng), 420.0, 1.6)
+    moan = []
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        f = 205.0 - 30.0 * t + 6.0 * math.sin(TAU * 4.0 * t)
+        ph += TAU * f / SR
+        moan.append(math.sin(ph))
+    out = []
+    mix_into(out, moan_air, 0.0, 0.8)
+    mix_into(out, moan, 0.0, 0.35)
+    out = [x * math.sin(math.pi * i / n) for i, x in enumerate(out)]
+    write("wraith_moan", reverb(out, room=0.9, wet=0.4, tail=0.6), 0.5)
+
+    # 여우불: 짧게 두 번 캥캥, 불 뱉는 소리, 불씨가 타닥이는 소리
+    out = []
+    for k in range(2):
+        v = []
+        ph = 0.0
+        m = int(0.085 * SR)
+        for i in range(m):
+            t = i / SR
+            f = 1150.0 + 700.0 * math.sin(math.pi * t / 0.085) - 200.0 * k
+            ph += TAU * f / SR
+            v.append((math.sin(ph) + 0.4 * math.sin(2 * ph) + 0.2 * math.sin(3 * ph)) * math.sin(math.pi * i / m))
+        mix_into(out, v, 0.15 * k, 1.0)
+    write("fox_yip", reverb(out, room=0.75, wet=0.2, tail=0.3), 0.75)
+
+    n = int(0.4 * SR)
+    whoosh = bandpass(noise(n, rng), lambda t: 500.0 + 2600.0 * (t / 0.4), 1.4)
+    whoosh = [x * math.sin(math.pi * i / n) ** 0.6 for i, x in enumerate(whoosh)]
+    for _ in range(14):
+        at = rng.uniform(0.0, 0.36)
+        c = highpass(apply_env(noise(int(0.004 * SR), rng), env_exp(int(0.004 * SR), 900.0)), 2000.0)
+        mix_into(whoosh, c, at, rng.uniform(0.6, 1.2))
+    write("fox_fire", whoosh, 0.75)
+
+    out = silence(0.14)
+    for _ in range(5):
+        at = rng.uniform(0.0, 0.12)
+        c = highpass(apply_env(noise(int(0.003 * SR), rng), env_exp(int(0.003 * SR), 1200.0)), 2400.0)
+        mix_into(out, c, at, rng.uniform(0.5, 1.0))
+    write("fire_crackle", out, 0.5)
+
+    n = int(0.3 * SR)
+    pop = apply_env(bandpass(noise(n, rng), lambda t: 1600.0 - 1200.0 * t / 0.3, 1.0), env_exp(n, 14.0))
+    write("fire_pop", reverb(pop, room=0.7, wet=0.2, tail=0.3), 0.65)
+
+    # 왕거미: 덤비기 전 쉭쉭, 가만히 있을 때 딸깍, 줄 타고 떨어지는 소리
+    n = int(0.44 * SR)
+    hiss = bandpass(noise(n, rng), 5200.0, 1.8)
+    hiss = [x * (i / n) ** 0.8 * (0.55 + 0.45 * (1 if math.sin(TAU * 34 * i / SR) > 0 else -1) * 0.8) for i, x in enumerate(hiss)]
+    write("spider_hiss", hiss, 0.7)
+
+    out = silence(0.2)
+    for k in range(3):
+        c = bandpass(apply_env(noise(int(0.006 * SR), rng), env_exp(int(0.006 * SR), 700.0)), 3400.0 + 300.0 * k, 3.0)
+        mix_into(out, c, 0.05 * k, 1.0)
+    write("spider_click", out, 0.55)
+
+    n = int(0.34 * SR)
+    zipn = bandpass(noise(n, rng), lambda t: 4200.0 - 3000.0 * t / 0.34, 5.0)
+    zipn = [x * (0.4 + 0.6 * math.sin(math.pi * i / n)) * (0.7 + 0.3 * math.sin(TAU * 60 * i / SR)) for i, x in enumerate(zipn)]
+    write("silk_zip", fade_tail(zipn), 0.7)
+
+    # 땅귀: 땅속을 지나는 부스럭, 튀어나오기 전 우르릉, 흙을 터뜨리는 소리
+    n = int(0.32 * SR)
+    crumb = lowpass(noise(n, rng), 600.0)
+    crumb = [x * (0.3 + 0.7 * abs(math.sin(TAU * 11 * i / SR))) * math.sin(math.pi * i / n) for i, x in enumerate(crumb)]
+    write("dirt_crumble", crumb, 0.5)
+
+    n = int(0.45 * SR)
+    rum = lowpass(noise(n, rng), 180.0)
+    out = []
+    mix_into(out, rum, 0.0, 1.0)
+    mix_into(out, sine_sweep(0.45, 42.0, 74.0, 0.0), 0.0, 0.6)
+    out = [x * (i / n) ** 1.3 for i, x in enumerate(out)]
+    write("dirt_rumble", fade_tail(out), 0.85)
+
+    n = int(0.5 * SR)
+    burst = apply_env(lowpass(noise(n, rng), lambda t: 2400.0 * math.exp(-6.0 * t) + 300.0), env_exp(n, 9.0))
+    out = []
+    mix_into(out, burst, 0.0, 1.0)
+    mix_into(out, sine_sweep(0.4, 80.0, 40.0, 9.0), 0.0, 0.8)
+    for _ in range(10):
+        at = rng.uniform(0.05, 0.45)
+        c = bandpass(apply_env(noise(int(0.005 * SR), rng), env_exp(int(0.005 * SR), 800.0)), rng.uniform(1800.0, 3600.0), 3.0)
+        mix_into(out, c, at, rng.uniform(0.3, 0.7))
+    write("dirt_burst", reverb(out, room=0.8, wet=0.25, tail=0.5))
+
+
 # ---------------------------------------------------------------- 환경
 
 def gen_env():
@@ -522,10 +665,11 @@ def gen_ui():
     write("tinnitus", out, 0.22)
 
 
+GROUPS = {"player": gen_player, "enemy": gen_enemy, "yokai": gen_yokai, "env": gen_env, "boss": gen_boss, "ui": gen_ui}
+
 if __name__ == "__main__":
-    gen_player()
-    gen_enemy()
-    gen_env()
-    gen_boss()
-    gen_ui()
+    import sys
+    # 이름을 주면 그 묶음만 다시 만든다 (예: python3 tools/gen_sfx.py yokai)
+    for name in (sys.argv[1:] or list(GROUPS)):
+        GROUPS[name]()
     print("sfx done:", len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "files")

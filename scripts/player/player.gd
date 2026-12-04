@@ -1,7 +1,7 @@
 @abstract
 class_name Player
 extends CharacterBody2D
-## 주인공 공통: 이동, 점프, 조용히 걷기, 달리기, 발소리, 막기와 패링, 체력, 쓰러짐.
+## 주인공 공통: 이동, 2단 점프, 조용히 걷기, 달리기, 발소리, 막기와 패링, 체력, 쓰러짐.
 ## 검객(Swordsman)과 무녀(Miko)가 물려받아 공격/소리/특수기를 채운다.
 
 ## 발소리 크기를 정하는 걸음 단계
@@ -32,18 +32,19 @@ const STEP := {
 @export_group("점프")
 @export var gravity := 980.0
 @export var fall_gravity_mult := 1.35
-@export var apex_gravity_mult := 0.6 ## 꼭대기에서 점프 키를 누르고 있으면 잠깐 떠 있다
 @export var max_fall_speed := 420.0
-@export var jump_speed := 330.0
-@export var jump_cut_mult := 0.45    ## 점프 키를 일찍 떼면 상승 속도에 곱함
+@export var jump_speed := 330.0      ## 한 번 누르면 늘 같은 높이 (세 칸 반)
+@export var air_jump_speed := 300.0  ## 공중에서 한 번 더 누르면 (세 칸 남짓 더)
+@export var air_jumps := 1           ## 공중에서 더 뛸 수 있는 횟수
 @export var coyote_time := 0.1
 @export var jump_buffer_time := 0.12
+@export var attack_buffer_time := 0.15  ## 휘두르는 중에 누른 공격은 이만큼 기억했다가 끝나자마자 낸다
 
 @export_group("전투")
 @export var max_hp := 5
 @export var parry_window := 0.2      ## 막기를 누른 직후 이 시간 안에 맞으면 패링
 @export var parry_lock := 0.45       ## 막기 연타로 패링을 남발하지 못하게
-@export var parry_stun := 1.6        ## 패링당한 적이 비틀거리는 시간
+@export var parry_stun := 1.1        ## 패링당한 적이 비틀거리는 시간 (그동안 두 배로 아프다)
 @export var block_speed_scale := 0.45
 @export var hurt_invincible := 1.0
 
@@ -65,8 +66,9 @@ var revive_progress := 0.0           ## 동료가 일으켜 세우는 중 (0..1)
 
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _attack_buffer := 0.0
 var _move_hold := 0.0
-var _jump_held := false
+var _air_jumps_left := 0
 var _was_on_floor := false
 var _fall_speed_peak := 0.0
 var _drop_timer := 0.0
@@ -222,6 +224,7 @@ func _tick_timers(delta: float) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
+	_attack_buffer = maxf(0.0, _attack_buffer - delta)
 	if control_lock <= 0.0 and not downed and input.just_pressed("jump"):
 		_jump_buffer = jump_buffer_time
 	# 가시에 찔리고 잠시 뒤 안전한 땅으로
@@ -276,27 +279,31 @@ func _vertical(delta: float) -> void:
 	var g := gravity
 	if velocity.y > 0.0:
 		g *= fall_gravity_mult
-	elif absf(velocity.y) < 40.0 and input.pressed("jump"):
-		g *= apex_gravity_mult
 	velocity.y = minf(velocity.y + g * delta, max_fall_speed)
-
-	# 점프: 버퍼에 눌린 게 있고 땅(또는 코요테 시간) 위면 뛴다
-	if _jump_buffer > 0.0 and _coyote > 0.0 and can_jump():
+	if is_on_floor():
+		_air_jumps_left = air_jumps
+	if _jump_buffer <= 0.0 or not can_jump():
+		return
+	# 땅(또는 코요테 시간) 위에서 누르면 보통 점프, 공중에서 누르면 한 번 더
+	if _coyote > 0.0:
 		if input.is_quiet() and on_oneway and is_on_floor():
 			_drop_through()
 		else:
 			velocity.y = -jump_speed
-			_jump_held = true
 			make_noise(1.5, 0.4, 0.15, "jump", -10.0)
 		_jump_buffer = 0.0
 		_coyote = 0.0
-	# 가변 점프: 일찍 떼면 낮게
-	if _jump_held and not input.pressed("jump"):
-		if velocity.y < 0.0:
-			velocity.y *= jump_cut_mult
-		_jump_held = false
-	if velocity.y >= 0.0:
-		_jump_held = false
+	elif _air_jumps_left > 0:
+		_air_jump()
+
+
+## 공중 점프: 발밑을 차는 바람 고리와 작은 소리
+func _air_jump() -> void:
+	_air_jumps_left -= 1
+	_jump_buffer = 0.0
+	velocity.y = -air_jump_speed
+	make_noise(2.0, 0.5, 0.2, "jump", -7.0)
+	Fx.air_ring(global_position, color())
 
 
 ## 조용히 걷기 + 점프: 발판 아래로 내려간다.
@@ -523,6 +530,16 @@ func return_to_safe_ground() -> void:
 
 
 ## 순간 이동 (발소리·착지 소리가 엉뚱하게 나지 않게 기록도 맞춘다)
+## 공격을 낼 때인가. 휘두르는 중(busy)에 누른 것은 잠깐 기억했다가 끝나자마자 낸다.
+func attack_ready(busy: bool) -> bool:
+	if input.just_pressed("attack"):
+		_attack_buffer = attack_buffer_time
+	if busy or _attack_buffer <= 0.0:
+		return false
+	_attack_buffer = 0.0
+	return true
+
+
 func teleport_to(pos: Vector2) -> void:
 	global_position = pos
 	velocity = Vector2.ZERO

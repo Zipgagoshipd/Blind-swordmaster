@@ -1,0 +1,43 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy/fox.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fox.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(14, 12)
+
+[node name="Fox" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+max_hp = 4
+body_size = Vector2(22, 16)
+walk_speed = 40.0
+chase_speed = 90.0
+patrol_range = 40.0
+step_stride = 18.0
+step_radius = 2.5
+step_power = 0.5
+step_sound = "enemy_step_light"
+step_db = -8.0
+track_range = 150.0
+alert_sound = "fire_crackle"
+attack_range = 130.0
+attack_reach = 0.0
+strike_time = 0.1
+recover_time = 0.5
+attack_cooldown = 1.8
+lunge_speed = 0.0
+draw_sound = "fox_yip"
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -6)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -24)
+hframes = 8
+vframes = 8

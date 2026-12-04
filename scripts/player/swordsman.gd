@@ -15,7 +15,7 @@ extends Player
 @export var iaido_speed := 540.0
 @export var iaido_time := 0.14
 @export var iaido_cooldown := 2.5
-@export var iaido_damage := 2
+@export var iaido_damage := 3
 
 @export_group("지팡이")
 @export var staff_cooldown := 1.4
@@ -63,7 +63,7 @@ func _attack_input(delta: float) -> void:
 		_hold = 0.0
 		_charged = false
 		return
-	if input.just_pressed("attack") and _slash <= 0.0:
+	if attack_ready(_slash > 0.0):
 		_start_slash()
 		_hold = 0.0
 	if input.pressed("attack"):

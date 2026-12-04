@@ -11,7 +11,7 @@ collision_layer = 8
 collision_mask = 3
 floor_snap_length = 4.0
 script = ExtResource("1_script")
-max_hp = 2
+max_hp = 6
 body_size = Vector2(16, 26)
 walk_speed = 32.0
 chase_speed = 80.0
@@ -21,6 +21,7 @@ step_radius = 4.5
 step_power = 0.8
 step_sound = "enemy_step"
 step_db = -5.0
+attack_cooldown = 0.8
 
 [node name="Shape" type="CollisionShape2D" parent="."]
 position = Vector2(0, -11)

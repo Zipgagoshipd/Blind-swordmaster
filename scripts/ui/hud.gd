@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
-## 화면 구석의 작은 표시: 체력 구슬과 기술 대기 시간만.
-## 1P 는 왼쪽 위, 2P 는 오른쪽 위. 그 밖에는 쓰러진 동료 위의 작은 고리 하나뿐.
+## 화면 구석의 작은 표시: 체력 구슬과 기술 대기 시간, 오른쪽 위에 남은 요괴 수.
+## 1P 는 왼쪽 위, 2P 는 오른쪽 위 (남은 요괴 수 아래). 그 밖에는 쓰러진 동료 위의 작은 고리 하나뿐.
 
 const BEAD := [
 	"..###..",
@@ -16,6 +16,9 @@ const DIM := Color("34343f")
 const LINE := Color("7d7d8c")
 const LIGHT := Color("eef2f4")
 const REVIVE_DOTS := 10
+const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
+const FONT_SIZE := 12
+const COUNT_LABEL := "남은 요괴 수 : "
 
 var fade := 0.0        ## 화면 전체를 덮는 검은 막 (다시 시작할 때)
 
@@ -32,6 +35,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	if Stage.current:
+		_draw_remaining(Stage.current.remaining_enemies())
 		for p in Stage.current.players:
 			if is_instance_valid(p):
 				_draw_player(p)
@@ -46,7 +50,7 @@ func _draw_player(p: Player) -> void:
 	var col := p.color()
 	var bead_w := 9
 	var x0 := 6 if not right else int(size.x) - 6 - p.max_hp * bead_w + 2
-	var y0 := 6
+	var y0 := 6 if not right else 22
 	# 체력 구슬: 남은 것은 채우고, 잃은 것은 테두리만
 	for k in p.max_hp:
 		var filled := k < p.hp
@@ -61,6 +65,22 @@ func _draw_player(p: Player) -> void:
 	var bx := x0 if not right else int(size.x) - 6 - 30
 	_cooldown(Vector2i(bx, bar_y), p.sound_cooldown_ratio(), col)
 	_cooldown(Vector2i(bx + 16, bar_y), p.special_cooldown_ratio(), col)
+
+
+## 오른쪽 위: "남은 요괴 수 : N". 다 잡으면 숫자가 호박색으로 바뀐다.
+func _draw_remaining(n: int) -> void:
+	var num := str(n)
+	var w_label := FONT.get_string_size(COUNT_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var w_num := FONT.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var x := roundf(size.x - 6.0 - w_label - w_num)
+	var base := 4.0 + FONT.get_ascent(FONT_SIZE)
+	var num_col := SoundVision.COL_ENV if n == 0 else SoundVision.COL_ENEMY
+	# 어두운 그림자를 한 칸 깔아 어떤 바탕에서도 읽힌다
+	for off in [Vector2(1, 1), Vector2(0, 1)]:
+		FONT.draw_string(get_canvas_item(), Vector2(x, base) + off, COUNT_LABEL + num, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			FONT_SIZE, Color(0.02, 0.02, 0.03, 0.9))
+	FONT.draw_string(get_canvas_item(), Vector2(x, base), COUNT_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, LIGHT)
+	FONT.draw_string(get_canvas_item(), Vector2(x + w_label, base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, num_col)
 
 
 func _bead(at: Vector2i, c: Color, filled: bool) -> void:

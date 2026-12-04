@@ -104,13 +104,13 @@ func _talisman_parry() -> void:
 	_key(KEY_KP_2, false)
 	_check(b.state == Enemy.State.STAGGER, "부적 패링이 되지 않음 (상태 %d)" % b.state)
 	_check(p2.parry_stun > p1.parry_stun, "부적이 검보다 오래 묶지 않음")
-	# 부채로 두 번 쳐서 마무리
+	# 굳은 동안은 두 배로 아프다: 부채로 세 번 쳐서 마무리
 	await _frames(4)
-	for i in 2:
+	for i in 3:
 		_key(KEY_KP_1, true)
 		await _frames(3)
 		_key(KEY_KP_1, false)
-		await _frames(26)
+		await _frames(23)
 	_check(b.state == Enemy.State.DEAD, "굳은 적이 부채에 죽지 않음")
 	print("부적 패링과 부채: 됨")
 	await _frames(30)

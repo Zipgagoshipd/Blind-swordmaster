@@ -1,6 +1,6 @@
 extends Node
-## 손맛 효과: 잠깐 멈춤(히트스톱), 화면 흔들림, 색 갈라짐, 불꽃, 칼자국, 번쩍임, 흙먼지.
-## 불꽃, 칼자국, 번쩍임은 소리 시야 가림막 위에 그려서 어둠 속에서도 보인다.
+## 손맛 효과: 잠깐 멈춤(히트스톱), 화면 흔들림, 색 갈라짐, 불꽃, 칼자국, 번쩍임, 바람 고리, 흙먼지.
+## 불꽃, 칼자국, 번쩍임, 바람 고리는 소리 시야 가림막 위에 그려서 어둠 속에서도 보인다.
 ## 흙먼지는 가림막 아래에 그려서 소리가 비출 때만 보인다.
 
 var _stop_until := 0
@@ -73,6 +73,15 @@ func flash(pos: Vector2, color: Color, size := 7.0, ring := false) -> void:
 	var f := ImpactFlash.new()
 	Stage.current.effects.add_child(f)
 	f.setup(pos, color, size, ring)
+
+
+## 공중 점프 때 발밑의 바람 고리
+func air_ring(pos: Vector2, color: Color) -> void:
+	if Stage.current == null:
+		return
+	var r := AirRing.new()
+	Stage.current.effects.add_child(r)
+	r.setup(pos, color)
 
 
 ## 발밑 흙먼지: 착지나 미끄러짐. dir 이 0 이면 양옆으로, 아니면 그쪽으로 날린다.

@@ -2,6 +2,7 @@
 
 앞을 못 보는 검객이 죽장검 하나로 역병과 요괴가 도는 산길을 지나 버려진 산사의 종루까지 오르는 2D 픽셀 액션.
 화면은 거의 검고, 소리가 난 곳만 잠깐 먹선으로 드러난다. 소리를 내면 적도 듣는다.
+마당의 요괴를 모두 쓰러뜨려야 솟대 출구가 열린다. 남은 수는 오른쪽 위에 나온다.
 혼자 끝까지 할 수 있고, 2P 는 언제든 들어오고 나갈 수 있다.
 
 ## 실행
@@ -13,7 +14,7 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 | | 1P 키보드 | 2P 키보드 | 패드 |
 |---|---|---|---|
 | 이동 | A / D | ← / → | 왼쪽 스틱, 십자키 |
-| 뛰기 (길게 누를수록 높이) | Space | ↑, Num0 | A |
+| 뛰기 (공중에서 한 번 더) | Space | ↑, Num0 | A |
 | 조용히 걷기 | Shift | ↓ | LB, LT |
 | 공격 (길게 눌렀다 떼면 특수기) | J | Num1, . | X |
 | 막기 (때맞추면 받아치기) | K | Num2, / | B |
@@ -29,7 +30,7 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 
 - `scripts/autoload` 설정, 입력 장치 배정, 소리, 손맛 효과, 진행과 저장, 스팀
 - `scripts/vision` 소리 시야: 격자 위 음파 전파, 가림막 셰이더 값, 잔상
-- `scripts/player` `scripts/enemy` `scripts/boss` 검객과 무녀, 적 넷, 범종 요괴
+- `scripts/player` `scripts/enemy` `scripts/boss` 검객과 무녀, 적 아홉 (산적, 자객, 흉내 요괴, 북 요괴, 도깨비, 창귀, 여우불, 왕거미, 땅귀), 범종 요괴
 - `scripts/stage` 맵 읽기, 지형(셰이더로 칸 지도를 바로 그림)과 충돌, 먼 배경, 장승, 비석, 솟대 출구, 비
 - `scripts/ui` 처음 화면, 메뉴, 설정, 키 바꾸기, 멈춤, HUD, 끝 화면
 - `levels/*.txt` 글자로 그린 맵. 머리 주석에 글자 뜻이 있다
@@ -39,7 +40,7 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 
 ## 맵 고치기
 
-`levels/stageN.txt` 를 고친 뒤 `python3 tools/check_level.py` 로 시작에서 모든 장승과 출구까지 걸어서 닿는지,
+`levels/stageN.txt` 를 고친 뒤 `python3 tools/check_level.py` 로 시작에서 모든 장승과 출구, 요괴까지 2단 점프 없이 닿는지,
 한번 떨어지면 못 돌아오는 곳이 없는지 본다.
 
 ## 점검
@@ -47,9 +48,9 @@ Godot 4.7 (표준판)으로 `project.godot` 를 열고 F5. 명령줄로는 `godo
 모두 `godot --headless --path . res://tests/<이름>.tscn` 으로 돌리고 마지막 줄을 본다.
 
 - `smoke_test` 모든 스크립트 컴파일, 움직임, 소리 시야 (SMOKE OK)
-- `combat_test` 받아치기, 몰래 베기, 발도, 적 넷, 가시, 다시 시작 (COMBAT OK)
+- `combat_test` 받아치기, 몰래 베기, 발도, 연달아 맞으면 반격, 새 요괴 다섯, 가시, 다시 시작 (COMBAT OK)
 - `coop_test` 2P 참여와 나가기, 방울과 정화, 부활, 데려오기 (COOP OK)
-- `stages_test` 네 마당을 장승과 출구로 넘고 범종 요괴를 쓰러뜨려 끝 화면까지 (STAGES OK). 뒤에 `-- coop` 을 붙이면 2P 와 함께
+- `stages_test` 네 마당의 장승을 밟고, 요괴가 남으면 출구가 닫혀 있는지 본 뒤 다 쓰러뜨리고 넘는다. 범종 요괴와 남은 요괴를 쓰러뜨리고 종을 쳐 끝 화면까지 (STAGES OK). 뒤에 `-- coop` 을 붙이면 2P 와 함께
 - `menu_test` 처음 화면, 설정, 키 바꾸기, 저장, 멈춤, 이어하기 (MENU OK)
 - `perf_test` 마당마다, 그리고 범종 요괴와 싸우는 동안 게임 코드가 한 프레임에 쓰는 시간 (PERF OK)
 

@@ -1,10 +1,11 @@
 """레벨 글자 지도 검사: 시작(P)에서 모든 장승(C)과 출구(X, 없으면 종 @ 아래 바닥)에 걸어서 닿는지,
-한번 빠지면 출구로 못 돌아오는 칸이 없는지 본다.
+한번 빠지면 출구로 못 돌아오는 칸이 없는지, 모든 요괴에게 닿는지 본다 (요괴를 다 잡아야 출구가 열린다).
 
 실행: python3 tools/check_level.py levels/stage1.txt [levels/stage2.txt ...]
 인자를 안 주면 levels/ 안의 모든 지도를 검사한다.
 
-점프는 게임보다 조금 보수적으로 본다 (위로 3칸, 옆으로 3~4칸).
+점프는 게임보다 조금 보수적으로 본다 (2단 점프 없이 위로 3칸, 옆으로 3~4칸).
+떠 있는 창귀(h)와 매달린 왕거미(r)는 바로 밑 바닥에 닿으면 된다.
 """
 import glob
 import os
@@ -14,6 +15,8 @@ from collections import deque
 SOLID = '#'
 ONEWAY = '='
 SPIKE = '^'
+GROUND_ENEMIES = "bamdgfu"
+AIR_ENEMIES = "hr"
 
 
 class Level:
@@ -165,8 +168,19 @@ class Level:
         if stuck:
             print("  빠지면 못 나오는 칸 %d개:" % len(stuck), stuck[:12])
             ok = False
-        print("  %d x %d, 닿는 칸 %d, %s" % (self.w, self.h, len(seen), "통과" if ok else "실패"))
+        enemies = 0
+        for (x, y), ch in self.enemies():
+            enemies += 1
+            spot = (x, y) if ch.lower() in GROUND_ENEMIES else self.fall(x, y + 1)
+            if spot not in seen:
+                print("  못 닿는 요괴:", ch, (x, y))
+                ok = False
+        print("  %d x %d, 닿는 칸 %d, 요괴 %d, %s" % (self.w, self.h, len(seen), enemies, "통과" if ok else "실패"))
         return ok
+
+    def enemies(self):
+        return [((x, y), self.g[y][x]) for y in range(self.h) for x in range(self.w)
+                if self.g[y][x].lower() in GROUND_ENEMIES + AIR_ENEMIES]
 
 
 def main():

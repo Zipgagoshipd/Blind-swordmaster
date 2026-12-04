@@ -4,13 +4,24 @@ extends CharacterBody2D
 ## 적 공통. 소리를 듣고 움직인다: 평온 → 의심(살피러 감) → 추격.
 ## 공격 0.4초 전에는 반드시 칼 뽑는 소리를 낸다. 그때 막기를 누르면 패링.
 ## 적의 몸은 보이지 않는다. 소리를 낸 순간(또는 내 소리가 닿은 순간)의 모습만 잔상으로 남는다.
+## 한 대에 쓰러지지 않는다:
+##   눈치채지 못한 적의 등 뒤를 베면 세 배로 아프고 놀라 비틀거린다 (그 사이 쓰러뜨리면 소리 없이 끝난다)
+##   받아쳐서 비틀거리는 동안에는 두 배로 아프다
+##   연달아 맞으면 몇 대까지만 움찔하고, 그다음엔 맞으면서도 곧바로 반격한다
 
 enum State { CALM, SUSPICIOUS, CHASE, WINDUP, STRIKE, RECOVER, STAGGER, HURT, DEAD }
 
+const BACKSTAB_MULT := 3      ## 몰래 등 뒤를 베면
+const STAGGER_MULT := 2       ## 비틀거리는 적을 베면
+const BACKSTAB_STUN := 1.2    ## 몰래 베인 적이 놀라 비틀거리는 시간
+const COMBO_RESET := 1.1      ## 이만큼 안 맞으면 연달아 맞은 수를 잊는다
+
 @export_group("몸")
-@export var max_hp := 2
+@export var max_hp := 6
 @export var body_size := Vector2(14, 24)   ## 맞는 범위
 @export var gravity := 900.0
+@export var flinch_limit := 2              ## 연달아 이만큼 맞으면 더는 움찔하지 않고 곧바로 반격한다
+@export var armored_attack := false        ## 공격 준비와 공격 중에는 맞아도 멈추지 않는다 (덩치 큰 적)
 
 @export_group("걸음")
 @export var walk_speed := 34.0
@@ -45,7 +56,7 @@ enum State { CALM, SUSPICIOUS, CHASE, WINDUP, STRIKE, RECOVER, STAGGER, HURT, DE
 @export var swing_sound := "slash"
 
 var state := State.CALM
-var hp := 2
+var hp := 6
 var facing := -1
 var home := Vector2.ZERO
 var target := Vector2.ZERO                 ## 가려는 곳 (마지막으로 소리가 들린 곳)
@@ -70,6 +81,10 @@ var _pending_alert := false
 var _pending_src: Object
 var _corpse_time := 0.0
 var _corpse_shown := false
+var _combo := 0               ## 연달아 맞은 수
+var _combo_left := 0.0
+var _counter_armor := false   ## 연달아 맞다가 시작한 반격은 끊기지 않는다
+var _ambushed := false        ## 몰래 베여 놀란 채 비틀거리는 중
 
 @onready var sprite: Sprite2D = $Sprite
 var anim: SheetAnimator
@@ -147,8 +162,13 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		_dead_process(delta)
 		return
+	if _fell_out():
+		return
 	_state_time += delta
 	_cooldown = maxf(0.0, _cooldown - delta)
+	_combo_left -= delta
+	if _combo_left <= 0.0:
+		_combo = 0
 	_tick_reaction(delta)
 	ambient_tick(delta)
 	_sense_players()
@@ -172,6 +192,7 @@ func _physics_process(delta: float) -> void:
 		State.STAGGER:
 			_halt(delta)
 			if _state_time >= _stagger_len:
+				_ambushed = false
 				_set_state(State.CHASE)
 		State.HURT:
 			velocity.x = move_toward(velocity.x, 0.0, 300.0 * delta)
@@ -486,29 +507,40 @@ func _start_strike() -> void:
 
 func _strike(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, 320.0 * delta)
-	var rect := strike_rect()
+	if _strike_players(strike_rect()):
+		return
+	if _state_time >= strike_time:
+		_end_attack()
+
+
+## 공격 범위 안의 사람을 친다. 막히거나 받아쳐져서 공격이 끝났으면 true.
+func _strike_players(rect: Rect2) -> bool:
 	for p in _players():
 		if _strike_hits.has(p) or not rect.intersects(p.hurt_rect()):
 			continue
 		_strike_hits[p] = true
-		var result := p.receive_attack(self, damage, center())
-		match result:
+		match p.receive_attack(self, damage, center()):
 			Player.Defense.PARRIED:
 				stagger(p.parry_stun)
-				return
+				return true
 			Player.Defense.BLOCKED:
 				velocity.x = -facing * 90.0
-				_cooldown = attack_cooldown
-				_set_state(State.RECOVER)
-				return
-	if _state_time >= strike_time:
-		_cooldown = attack_cooldown
-		_set_state(State.RECOVER)
+				_end_attack()
+				return true
+	return false
 
 
-## 패링당해 비틀거린다. 이때 한 대만 맞아도 죽는다.
+func _end_attack() -> void:
+	_cooldown = attack_cooldown
+	_counter_armor = false
+	_set_state(State.RECOVER)
+
+
+## 패링당하거나 몰래 베여 비틀거린다. 그동안 맞으면 더 아프다.
 func stagger(seconds: float) -> void:
 	_stagger_len = seconds
+	_counter_armor = false
+	_combo = 0
 	_set_state(State.STAGGER)
 	velocity.x = -facing * 70.0
 	anim.play("stagger", true)
@@ -517,36 +549,69 @@ func stagger(seconds: float) -> void:
 
 ## 플레이어의 칼에 닿았다. 맞았으면 true.
 func receive_hit(attacker: Player, dmg: int, kind: String) -> bool:
-	if state == State.DEAD:
+	if not is_hittable():
 		return false
 	var side := signf(attacker.global_position.x - global_position.x)
-	# 암살: 아직 눈치채지 못한 적의 등 뒤에서
-	if not is_aware() and side != 0.0 and int(side) != facing:
-		die(attacker, true)
-		return true
-	if state == State.STAGGER:
-		die(attacker, false)
-		return true
+	var backstab := not is_aware() and side != 0.0 and int(side) != facing
+	var staggered := state == State.STAGGER
+	if backstab:
+		dmg *= BACKSTAB_MULT
+		_ambushed = true
+		Game.on_backstab()
+	elif staggered:
+		dmg *= STAGGER_MULT
 	hp -= dmg
-	if hp <= 0:
-		die(attacker, false)
-		return true
-	var at := center() + Vector2(side * 4.0, 0.0)
-	var knock := 170.0 if kind == "fan" else 110.0   # 무녀의 부채는 더 멀리 민다
-	_set_state(State.HURT)
-	velocity = Vector2(-side * knock, -60.0)
 	target = attacker.global_position
 	target_player = attacker
-	facing = int(side) if side != 0.0 else facing
-	anim.play("hurt", true)
-	make_sound("hit_flesh", 5.0, 0.9, 0.0, -3.0)
-	Fx.hitstop(0.06)
-	Fx.shake(1.5)
-	Fx.sparks(at, SoundVision.COL_ENEMY, 8, Vector2(-side, -0.4), 90.0)
-	Fx.flash(at, SoundVision.COL_ENEMY, 6.0)
+	if hp <= 0:
+		die(attacker, _ambushed)
+		return true
+	_hit_feedback(side, backstab or staggered)
+	if backstab:
+		facing = int(side)
+		stagger(BACKSTAB_STUN)
+		return true
+	if staggered:
+		return true   # 비틀거리는 동안은 움찔하지 않고 계속 맞는다
+	_combo += 1
+	_combo_left = COMBO_RESET
+	if (armored_attack or _counter_armor) and (state == State.WINDUP or state == State.STRIKE):
+		return true   # 하던 공격을 멈추지 않는다
+	if side != 0.0:
+		facing = int(side)
+	if _combo >= flinch_limit:
+		# 더는 움찔하지 않는다: 맞으면서 곧바로 반격 (규칙대로 칼 뽑는 소리부터)
+		_combo = 0
+		_counter_armor = true
+		_start_windup()
+		return true
+	on_flinch(side, kind)
 	return true
 
 
+## 움찔하며 밀려난다. 날거나 매달린 적은 덮어쓴다.
+func on_flinch(side: float, kind: String) -> void:
+	var knock := 170.0 if kind == "fan" else 110.0   # 무녀의 부채는 더 멀리 민다
+	_set_state(State.HURT)
+	velocity = Vector2(-side * knock, -60.0)
+	anim.play("hurt", true)
+
+
+## 맞은 소리와 불꽃. 몰래 베여 놀란 동안에는 소리가 작다.
+func _hit_feedback(side: float, heavy: bool) -> void:
+	var at := center() + Vector2(side * 4.0, 0.0)
+	if _ambushed:
+		make_sound("hit_flesh", 2.5, 0.7, 0.0, -12.0)
+	else:
+		make_sound("hit_flesh", 5.0, 0.9, 0.0, -3.0)
+	var col := SoundVision.COL_FLASH if heavy else SoundVision.COL_ENEMY
+	Fx.hitstop(0.08 if heavy else 0.06)
+	Fx.shake(2.5 if heavy else 1.5)
+	Fx.sparks(at, col, 12 if heavy else 8, Vector2(-side, -0.4), 110.0 if heavy else 90.0)
+	Fx.flash(at, col, 8.0 if heavy else 6.0)
+
+
+## 쓰러진다. quiet 면 (몰래 베여 놀란 채로) 소리 없이.
 func die(killer: Player, quiet: bool) -> void:
 	var at := center()
 	_set_state(State.DEAD)
@@ -570,7 +635,7 @@ func die(killer: Player, quiet: bool) -> void:
 		Fx.flash(at, SoundVision.COL_FLASH, 11.0)
 	reveal(1.0, 1.8)
 	if Stage.current:
-		Stage.current.on_enemy_killed(self, quiet)
+		Stage.current.on_enemy_killed(self)
 
 
 func _dead_process(delta: float) -> void:
@@ -588,6 +653,20 @@ func _dead_process(delta: float) -> void:
 		queue_free()
 
 
+## 밀려서 낭떠러지 밑으로 떨어지면 그대로 사라진다 (쓰러뜨린 것으로 친다)
+func _fell_out() -> bool:
+	var map := _map()
+	if map == null or global_position.y < map.pixel_size().y + 48.0:
+		return false
+	_set_state(State.DEAD)
+	remove_from_group("enemies")
+	collision_layer = 0
+	if Stage.current:
+		Stage.current.on_enemy_killed(self)
+	queue_free()
+	return true
+
+
 ## 다시 시작할 때 살아 있는 적은 제자리로
 func reset_to_home() -> void:
 	global_position = home
@@ -598,6 +677,9 @@ func reset_to_home() -> void:
 	target_player = null
 	_react = 0.0
 	_cooldown = 0.0
+	_combo = 0
+	_counter_armor = false
+	_ambushed = false
 	_set_state(State.CALM)
 
 

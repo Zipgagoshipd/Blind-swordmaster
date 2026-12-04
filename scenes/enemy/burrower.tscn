@@ -1,0 +1,41 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy/burrower.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/burrower.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(14, 16)
+
+[node name="Burrower" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+max_hp = 6
+body_size = Vector2(18, 22)
+walk_speed = 26.0
+chase_speed = 64.0
+patrol_range = 48.0
+step_stride = 16.0
+notice_level = 0.1
+sense_range = 14.0
+track_range = 70.0
+alert_sound = ""
+attack_range = 22.0
+attack_reach = 26.0
+strike_time = 0.16
+recover_time = 0.7
+attack_cooldown = 1.0
+lunge_speed = 40.0
+draw_sound = "yokai_hiss"
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -8)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -24)
+hframes = 8
+vframes = 11

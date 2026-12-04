@@ -133,11 +133,11 @@ func on_checkpoint(index: int) -> void:
 	save_progress()
 
 
-func on_enemy_killed(quiet: bool) -> void:
-	if quiet:
-		assassinations += 1
-		if assassinations >= 10:
-			SteamManager.unlock("QUIET_TEN")
+## 눈치채지 못한 적의 등 뒤를 베었다
+func on_backstab() -> void:
+	assassinations += 1
+	if assassinations >= 10:
+		SteamManager.unlock("QUIET_TEN")
 
 
 func on_parry() -> void:

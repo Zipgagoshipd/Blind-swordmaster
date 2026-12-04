@@ -59,7 +59,7 @@ func _attack_input(delta: float) -> void:
 		_hold = 0.0
 		_charged = false
 		return
-	if input.just_pressed("attack") and _fan <= 0.0:
+	if attack_ready(_fan > 0.0):
 		_start_fan()
 		_hold = 0.0
 	if input.pressed("attack"):

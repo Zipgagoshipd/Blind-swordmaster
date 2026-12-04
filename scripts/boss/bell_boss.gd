@@ -435,10 +435,20 @@ func center() -> Vector2:
 	return _bell_top + Vector2(0.0, SPRITE_H * 0.55)
 
 
+## 아직 쓰러뜨리지 못했나 (남은 요괴 수에 하나로 들어간다)
+func is_threat() -> bool:
+	return state != State.BROKEN and state != State.CLEANSED and state != State.RUNG
+
+
 func receive_hit(attacker: Player, dmg: int, kind: String) -> bool:
 	var side := signf(attacker.global_position.x - center().x)
 	var at := center() + Vector2(side * 14.0, 6.0)
 	if state == State.CLEANSED:
+		if Stage.current and Stage.current.remaining_enemies() > 0:
+			# 요괴가 남아 있으면 종이 울리지 않고 둔하게 막힌다
+			Sfx.play_at("clang_block", at, -8.0, 0.5)
+			_reveal(0.5, 0.6, SoundVision.COL_ENV)
+			return false
 		_ring_last(attacker)
 		return true
 	if state != State.DOWN:
@@ -543,6 +553,7 @@ func _summon() -> void:
 	for x in [_left + 40.0, _right - 40.0]:
 		var m: Enemy = MIMIC.instantiate()
 		m.spawn_id = -1
+		m.max_hp = 2   # 불려 온 것은 맵의 흉내 요괴보다 약하다
 		m.position = Vector2(x, _floor_y)
 		m.facing = 1 if x < _pivot.x else -1
 		Stage.current.entities.add_child(m)

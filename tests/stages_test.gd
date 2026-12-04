@@ -1,6 +1,7 @@
 extends Node
-## 헤드리스 마당 점검: 새 판 → 네 마당을 차례로 열고 장승과 출구를 밟아 넘어간다.
-## 종루에서는 범종 요괴와 싸워 쓰러뜨리고, 맑아진 종을 쳐서 끝 화면까지 간다.
+## 헤드리스 마당 점검: 새 판 → 네 마당을 차례로 열고 장승을 밟는다.
+## 요괴가 남아 있으면 출구가 닫혀 있는지 보고, 다 쓰러뜨린 뒤 출구로 넘어간다.
+## 종루에서는 범종 요괴와 싸워 쓰러뜨리고, 남은 요괴까지 쓰러뜨린 뒤 맑아진 종을 쳐서 끝 화면까지 간다.
 ## 실행: godot --headless --path . res://tests/stages_test.tscn
 ## 2인: godot --headless --path . res://tests/stages_test.tscn -- coop (첫 마당에서 2P 가 들어와 끝까지 같이 간다)
 ## 마지막 줄에 "STAGES OK" 가 찍히면 통과.
@@ -86,10 +87,18 @@ func _walk_stage(index: int) -> void:
 	print("  장승 %d개, 비석 %d개, 적 %d" % [stage.checkpoints.size(), stones, stage._alive.size()])
 	var exits := stage.map.entities_with("X")
 	_check(not exits.is_empty(), "출구가 없음")
+	# 요괴가 남아 있으면 출구는 닫혀 있다
+	var left := stage.remaining_enemies()
+	_check(left > 0, "마당에 요괴가 없음")
 	p.teleport_to(stage.map.cell_feet(exits[0]["cell"]))
 	await _frames(10)
-	_check(stage._leaving > 0.0, "출구에 닿았는데 넘어가지 않음")
-	print("  출구: 됨")
+	_check(stage._leaving == 0.0, "요괴가 남았는데 출구로 넘어감")
+	# 남은 요괴를 모두 쓰러뜨리면 열린다
+	_kill_all(p)
+	await _frames(10)
+	_check(stage.remaining_enemies() == 0, "요괴를 다 쓰러뜨렸는데 남은 수가 0 이 아님")
+	_check(stage._leaving > 0.0, "요괴를 다 쓰러뜨리고 출구에 닿았는데 넘어가지 않음")
+	print("  요괴 %d 모두 쓰러뜨리고 출구: 됨" % left)
 
 
 ## 탑처럼 꺾여 오르는 마당: 같은 층에서 곧은 거리로는 가운데가 종에 가깝지만,
@@ -110,6 +119,10 @@ func _boss_fight() -> void:
 	_check(boss != null, "종루에 종이 없음")
 	var p := stage.players[0]
 	_check(boss.state == BellBoss.State.SLEEP, "종이 처음부터 깨어 있음")
+	# 종루의 다른 요괴는 싸움에 끼지 않게 세워 둔다 (마지막 종 앞에서 쓰러뜨린다)
+	for e in stage._alive.values():
+		if is_instance_valid(e):
+			e.process_mode = Node.PROCESS_MODE_DISABLED
 	p.teleport_to(stage.map.cell_feet(Vector2i(14, 11)))
 	await _frames(5)
 	_check(boss.state != BellBoss.State.SLEEP, "종루에 올랐는데 종이 깨지 않음")
@@ -181,16 +194,20 @@ func _boss_fight() -> void:
 	await _until(func() -> bool: return boss.state == BellBoss.State.CLEANSED, 400)
 	_check(boss.state == BellBoss.State.CLEANSED, "종이 맑아지지 않음")
 
-	# 5) 맑은 종을 친다 → 울림이 가라앉으면 끝 화면
-	p.teleport_to(Vector2(boss.center().x - 14.0, stage.map.cell_feet(Vector2i(14, 11)).y))
-	p.facing = 1
-	await _frames(5)
-	_key(KEY_SPACE, true)
-	await _frames(14)
-	_key(KEY_J, true)
-	await _frames(3)
-	_key(KEY_J, false)
-	_key(KEY_SPACE, false)
+	# 5) 요괴가 남아 있으면 맑은 종도 울리지 않는다
+	_check(stage.remaining_enemies() > 0, "종루에 남은 요괴가 없음")
+	await _hit_bell(boss, p)
+	await _frames(30)
+	_check(boss.state == BellBoss.State.CLEANSED, "요괴가 남았는데 맑은 종이 울림 (상태 %d)" % boss.state)
+	print("  요괴가 남으면 종이 울리지 않음: 됨")
+	# 6) 남은 요괴를 쓰러뜨리고 맑은 종을 친다 → 울림이 가라앉으면 끝 화면
+	for e in stage._alive.values():
+		if is_instance_valid(e):
+			e.process_mode = Node.PROCESS_MODE_INHERIT
+	_kill_all(p)
+	await _frames(10)
+	_check(stage.remaining_enemies() == 0, "종루의 요괴를 다 쓰러뜨렸는데 남은 수가 0 이 아님")
+	await _hit_bell(boss, p)
 	await _until(func() -> bool: return boss.state == BellBoss.State.RUNG, 120)
 	_check(boss.state == BellBoss.State.RUNG, "맑은 종이 울리지 않음 (상태 %d)" % boss.state)
 	print("  마지막 종: 됨")
@@ -203,6 +220,26 @@ func _boss_fight() -> void:
 	_key(KEY_ENTER, false)
 	await _frames(30)
 	_check(get_tree().current_scene.name != "Ending", "끝 화면에서 처음으로 돌아가지 않음")
+
+
+## 맑은 종 곁에서 뛰어올라 벤다
+func _hit_bell(boss: BellBoss, p: Player) -> void:
+	p.teleport_to(Vector2(boss.center().x - 14.0, Game.stage.map.cell_feet(Vector2i(14, 11)).y))
+	p.facing = 1
+	await _frames(5)
+	_key(KEY_SPACE, true)
+	await _frames(14)
+	_key(KEY_J, true)
+	await _frames(3)
+	_key(KEY_J, false)
+	_key(KEY_SPACE, false)
+
+
+## 마당에 남은 요괴를 모두 쓰러뜨린다
+func _kill_all(p: Player) -> void:
+	for e in Game.stage._alive.values():
+		if is_instance_valid(e) and e.state != Enemy.State.DEAD:
+			e.die(p, true)
 
 
 ## 종이 다시 올라가기 전까지 연달아 벤다

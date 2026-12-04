@@ -14,7 +14,7 @@ floor_snap_length = 4.0
 script = ExtResource("1_script")
 player_index = 1
 max_hp = 4
-parry_stun = 2.4
+parry_stun = 1.6
 
 [node name="Shape" type="CollisionShape2D" parent="."]
 position = Vector2(0, -11)

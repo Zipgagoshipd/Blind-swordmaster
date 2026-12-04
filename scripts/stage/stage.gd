@@ -20,6 +20,11 @@ const ENEMY_SCENES := {
 	"a": preload("res://scenes/enemy/assassin.tscn"),
 	"m": preload("res://scenes/enemy/mimic.tscn"),
 	"d": preload("res://scenes/enemy/drum_yokai.tscn"),
+	"g": preload("res://scenes/enemy/dokkaebi.tscn"),
+	"h": preload("res://scenes/enemy/wraith.tscn"),
+	"f": preload("res://scenes/enemy/fox.tscn"),
+	"r": preload("res://scenes/enemy/spider.tscn"),
+	"u": preload("res://scenes/enemy/burrower.tscn"),
 }
 
 const STELE_CODES := "123456789"   ## 맵의 숫자 자리에는 옛 비석이 선다
@@ -415,10 +420,23 @@ func _apply_post(enemy: Enemy, cell: Vector2i) -> void:
 			enemy.patrol_range = 0.0
 
 
-func on_enemy_killed(e: Enemy, quiet: bool) -> void:
+func on_enemy_killed(e: Enemy) -> void:
+	if e.spawn_id < 0:
+		return   # 범종이 불러낸 것은 맵의 요괴로 세지 않는다
 	killed[e.spawn_id] = true
 	_alive.erase(e.spawn_id)
-	Game.on_enemy_killed(quiet)
+
+
+## 아직 남은 요괴 수. 이것이 0 이 되어야 출구가 열리고 마지막 종을 칠 수 있다.
+## 범종 요괴는 쓰러뜨리기 전까지 하나로 센다 (불러낸 흉내 요괴는 세지 않는다).
+func remaining_enemies() -> int:
+	var n := 0
+	for e in _alive.values():
+		if is_instance_valid(e) and (e as Enemy).state != Enemy.State.DEAD:
+			n += 1
+	if boss and boss.is_threat():
+		n += 1
+	return n
 
 
 # ---------------------------------------------------------------- 장승과 다시 시작

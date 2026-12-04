@@ -1,0 +1,43 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy/spider.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/spider.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(16, 10)
+
+[node name="Spider" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+max_hp = 5
+body_size = Vector2(24, 14)
+walk_speed = 30.0
+chase_speed = 96.0
+patrol_range = 30.0
+step_stride = 14.0
+step_radius = 2.2
+step_power = 0.5
+step_sound = "enemy_step_light"
+step_db = -9.0
+track_range = 70.0
+alert_sound = "spider_click"
+attack_range = 26.0
+attack_reach = 30.0
+strike_time = 0.14
+recover_time = 0.6
+attack_cooldown = 0.9
+lunge_speed = 130.0
+draw_sound = "spider_hiss"
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -5)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -24)
+hframes = 8
+vframes = 9
