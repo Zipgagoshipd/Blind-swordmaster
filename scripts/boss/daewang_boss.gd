@@ -659,6 +659,22 @@ func _defeat(killer: Player) -> void:
 		if is_instance_valid(a):
 			a.queue_free()
 	_arrows.clear()
+	if Stage.current:
+		Stage.current.on_boss_defeated()
+
+
+## 이어하기: 저장 전에 쓰러뜨렸으면 쓰러진 몸 그대로 누워 있고 정수가 곧 드러난다
+func lie_defeated() -> void:
+	_set_act(Act.DEAD)
+	remove_from_group("enemies")
+	collision_layer = 0
+	hp = 0
+	_bar = 0.0
+	_corpse_shown = true
+	_dead_t = CORPSE_DELAY
+	anim.play("die", true)
+	anim.set_frame_index(int(anim.table["die"]["frames"]) - 1)
+	anim.done = true
 
 
 ## 쓰러진 몸은 그대로 남고, 조금 뒤 몸속 정수가 드러난다

@@ -6,9 +6,10 @@ extends Node
 signal join_requested(kind: String, device: int)  # 2P 참여 ("kb2" 또는 "pad")
 signal pause_requested(player_index: int)
 
-const ACTIONS: Array[String] = ["left", "right", "jump", "quiet", "attack", "block", "sound", "interact"]
+const ACTIONS: Array[String] = ["left", "right", "down", "jump", "quiet", "attack", "block", "sound", "interact"]
 const DEADZONE := 0.25      # 스틱 무시 범위
 const QUIET_TILT := 0.6     # 이보다 덜 기울이면 조용히 걷기
+const DOWN_TILT := 0.6      # 스틱을 이만큼 내려야 아래 (걷다가 살짝 처진 것은 무시)
 const TRIGGER_ON := 0.45    # 트리거를 이만큼 당기면 눌림
 
 ## 기본 배치. 키는 물리 키코드(자판 배열이 달라도 같은 자리).
@@ -16,6 +17,7 @@ const DEFAULTS := {
 	"kb1": {
 		"left": [{"key": KEY_A}],
 		"right": [{"key": KEY_D}],
+		"down": [{"key": KEY_S}],
 		"jump": [{"key": KEY_SPACE}],
 		"quiet": [{"key": KEY_SHIFT}],
 		"attack": [{"key": KEY_J}],
@@ -26,6 +28,7 @@ const DEFAULTS := {
 	"kb2": {
 		"left": [{"key": KEY_LEFT}],
 		"right": [{"key": KEY_RIGHT}],
+		"down": [{"key": KEY_DOWN}],        # 조용히 걷기와 같은 키
 		"jump": [{"key": KEY_UP}, {"key": KEY_KP_0}],
 		"quiet": [{"key": KEY_DOWN}],
 		"attack": [{"key": KEY_KP_1}, {"key": KEY_PERIOD}],
@@ -36,6 +39,7 @@ const DEFAULTS := {
 	"pad": {
 		"left": [{"button": JOY_BUTTON_DPAD_LEFT}, {"axis": JOY_AXIS_LEFT_X, "dir": -1}],
 		"right": [{"button": JOY_BUTTON_DPAD_RIGHT}, {"axis": JOY_AXIS_LEFT_X, "dir": 1}],
+		"down": [{"button": JOY_BUTTON_DPAD_DOWN}, {"axis": JOY_AXIS_LEFT_Y, "dir": 1}],
 		"jump": [{"button": JOY_BUTTON_A}],
 		"quiet": [{"button": JOY_BUTTON_LEFT_SHOULDER}, {"axis": JOY_AXIS_TRIGGER_LEFT, "dir": 1}],
 		"attack": [{"button": JOY_BUTTON_X}],
@@ -55,7 +59,7 @@ const RESERVED_KEYS: Array[Key] = [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11]
 const LAYOUTS: Array[String] = ["kb1", "kb2", "pad"]
 const LAYOUT_NAMES := {"kb1": "키보드 1P", "kb2": "키보드 2P", "pad": "패드"}
 const ACTION_NAMES := {
-	"left": "왼쪽", "right": "오른쪽", "jump": "뛰기", "quiet": "조용히 걷기",
+	"left": "왼쪽", "right": "오른쪽", "down": "아래", "jump": "뛰기", "quiet": "조용히 걷기",
 	"attack": "공격", "block": "막기", "sound": "소리 내기", "interact": "상호작용",
 }
 
@@ -208,7 +212,11 @@ func _pad_strength(pad: int, action: String) -> float:
 		elif b.has("axis"):
 			var axis := int(b["axis"])
 			var v := Input.get_joy_axis(pad, axis as JoyAxis) * float(b.get("dir", 1))
-			var limit := TRIGGER_ON if axis >= JOY_AXIS_TRIGGER_LEFT else DEADZONE
+			var limit := DEADZONE
+			if axis >= JOY_AXIS_TRIGGER_LEFT:
+				limit = TRIGGER_ON
+			elif axis == JOY_AXIS_LEFT_Y:
+				limit = DOWN_TILT
 			if v > limit:
 				best = maxf(best, v)
 	return best

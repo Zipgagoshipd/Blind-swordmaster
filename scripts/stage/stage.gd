@@ -55,6 +55,7 @@ var respawn_point := Vector2.ZERO
 var goal_point := Vector2.ZERO  ## 스테이지의 목적지 (출구 X, 없으면 맵 오른쪽 끝)
 var _goal_steps := PackedInt32Array()  ## 칸마다 목적지까지 빈 칸을 따라가는 걸음 수 (-1 은 못 감)
 var killed := {}                ## 죽인 적의 spawn_id
+var keeps_record := false       ## 게임 흐름으로 연 마당이면 쓰러뜨린 요괴를 이어하기 저장에 남긴다 (점검용 마당은 아님)
 var _alive := {}                ## spawn_id → 살아 있는 적
 var boss: DaewangBoss
 var pause_menu: PauseMenu
@@ -88,6 +89,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	if data == null:
 		data = Game.current_stage_data()
+		keeps_record = true
 	map = LevelMap.load_file(data.map_path)
 	if map == null:
 		return
@@ -99,6 +101,7 @@ func _ready() -> void:
 	_spawn_exit()
 	_spawn_checkpoints()
 	_spawn_players()
+	_restore_kills()
 	_spawn_enemies()
 	_spawn_boss()
 	_setup_weather()
@@ -208,6 +211,8 @@ func _spawn_boss() -> void:
 	boss = BOSS_SCENE.instantiate()
 	boss.position = map.cell_feet(spots[0]["cell"])
 	entities.add_child(boss)
+	if keeps_record and Game.boss_down:
+		boss.lie_defeated()
 
 
 ## 비나 바람에 떠도는 것들, 바탕 소리
@@ -387,6 +392,14 @@ func can_help(downed_player: Player) -> bool:
 	return false
 
 
+## 이어하기: 저장 전에 쓰러뜨린 요괴는 죽인 것으로 쳐서 다시 세우지 않는다
+func _restore_kills() -> void:
+	if not keeps_record:
+		return
+	for id in Game.stage_kills:
+		killed[id] = true
+
+
 ## 맵에 적힌 적을 세운다. 이미 죽였거나 이미 서 있는 적은 건너뛴다.
 ## 도중에 2P 가 들어와 늘어나는 적(only_off_screen)은 화면 밖에서만 생긴다.
 func _spawn_enemies(only_off_screen := false) -> void:
@@ -433,6 +446,14 @@ func on_enemy_killed(e: Enemy) -> void:
 		return   # 대왕 요괴와 그가 불러낸 호위는 맵의 요괴로 세지 않는다
 	killed[e.spawn_id] = true
 	_alive.erase(e.spawn_id)
+	if keeps_record:
+		Game.on_enemy_killed(e.spawn_id)
+
+
+## 대왕 요괴를 쓰러뜨렸다
+func on_boss_defeated() -> void:
+	if keeps_record:
+		Game.on_boss_down()
 
 
 ## 아직 남은 요괴 수. 이것이 0 이 되어야 출구가 열리고 정수를 마실 수 있다.

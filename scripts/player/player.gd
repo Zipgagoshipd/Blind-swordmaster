@@ -286,7 +286,7 @@ func _vertical(delta: float) -> void:
 		return
 	# 땅(또는 코요테 시간) 위에서 누르면 보통 점프, 공중에서 누르면 한 번 더
 	if _coyote > 0.0:
-		if input.is_quiet() and on_oneway and is_on_floor():
+		if input.pressed("down") and on_oneway and is_on_floor():
 			_drop_through()
 		else:
 			velocity.y = -jump_speed
@@ -306,7 +306,7 @@ func _air_jump() -> void:
 	Fx.air_ring(global_position, color())
 
 
-## 조용히 걷기 + 점프: 발판 아래로 내려간다.
+## 아래 + 점프: 발판 아래로 내려간다.
 func _drop_through() -> void:
 	set_collision_mask_value(2, false)
 	_drop_timer = 0.25

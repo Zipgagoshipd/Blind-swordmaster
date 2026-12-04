@@ -1,12 +1,15 @@
 class_name TouchControls
 extends Control
 ## 휴대폰 화면 단추 (1P). 처음으로 화면을 만졌거나 휴대폰에서 돌 때만 보인다.
-##   왼쪽 아래: 좌우로 미는 판 / 오른쪽 아래: 뛰기, 공격(길게 누르면 발도), 막기, 소리 내기, 상호작용
+##   왼쪽 아래: 좌우 칸과 아래 칸 (아래 칸을 누른 채 뛰면 발판 아래로)
+##   오른쪽 아래: 뛰기, 공격(길게 누르면 발도), 막기, 소리 내기, 상호작용
 ##   왼쪽 판 곁: 조용히 걷기 (누를 때마다 켜고 끈다) / 위 가운데: 멈춤
 ## 여러 손가락을 따로 따라가서 걸으면서 뛰고 베는 것이 된다. 멈춘 동안에는 숨고 손을 뗀 것으로 친다.
 
 const COL := Color(0.78, 0.86, 0.96)
-const STICK := Rect2(0, 104, 104, 76)       ## 좌우로 미는 판
+const STICK := Rect2(0, 104, 104, 76)       ## 이 둘레를 누르면 모두 판으로 친다
+const PAD_C := Vector2(52, 136)             ## 좌우 칸 사이 가운데
+const DOWN_BOX := Rect2(35, 152, 34, 24)    ## 아래 칸
 const STICK_DEAD := 5.0                     ## 판 가운데서 이만큼은 서 있는다
 const SLOP := 6.0                           ## 단추 둘레로 이만큼 더 넓게 받는다
 const BUTTONS := {
@@ -72,7 +75,10 @@ func _refresh() -> void:
 		var p: Vector2 = _fingers[idx]
 		# 판은 왼쪽 아래 전부 (화면이 길어 생긴 가장자리 검은 띠까지)
 		if p.x < STICK.end.x and p.y >= STICK.position.y:
-			var dx := p.x - STICK.get_center().x
+			if _in_down(p):
+				held["down"] = true
+				continue
+			var dx := p.x - PAD_C.x
 			if absf(dx) > STICK_DEAD:
 				move = signf(dx)
 			continue
@@ -85,6 +91,12 @@ func _refresh() -> void:
 	_held = held
 	_move = move
 	_apply()
+
+
+## 아래 칸 (둘레를 조금 넓게, 화면 아래 끝까지)
+func _in_down(p: Vector2) -> bool:
+	return absf(p.x - DOWN_BOX.get_center().x) <= DOWN_BOX.size.x * 0.5 + 2.0 \
+		and p.y >= DOWN_BOX.position.y - 2.0
 
 
 ## 새로 누른 순간에만 하는 일: 조용히 걷기 켜고 끄기, 멈춤
@@ -132,16 +144,25 @@ func _draw() -> void:
 
 
 func _draw_stick() -> void:
-	var c := STICK.get_center().round()
 	for side in [-1, 1]:
 		var on := signf(_move) == float(side)
-		var box := Rect2(c.x + (2.0 if side > 0 else -36.0), c.y - 14.0, 34.0, 28.0)
-		draw_rect(box, Color(COL, 0.2 if on else 0.07))
-		draw_rect(box, Color(COL, 0.55 if on else 0.28), false, 1.0)
+		var box := Rect2(PAD_C.x + (2.0 if side > 0 else -36.0), PAD_C.y - 12.0, 34.0, 24.0)
+		_pad_box(box, on)
 		# 화살표: 끝이 바깥(가는 쪽)을 본다
 		var tip := Vector2(box.get_center().x + side * 3.0, box.get_center().y).round()
 		for k in 7:
-			draw_rect(Rect2(tip.x - side * k, tip.y - k, 1, k * 2 + 1), Color(COL, (0.95 if on else 0.5)))
+			draw_rect(Rect2(tip.x - side * k, tip.y - k, 1, k * 2 + 1), Color(COL, 0.95 if on else 0.5))
+	# 아래 칸: 끝이 아래를 보는 화살표
+	var down := _held.has("down")
+	_pad_box(DOWN_BOX, down)
+	var tip := Vector2(DOWN_BOX.get_center().x, DOWN_BOX.get_center().y + 3.0).round()
+	for k in 7:
+		draw_rect(Rect2(tip.x - k, tip.y - k, k * 2 + 1, 1), Color(COL, 0.95 if down else 0.5))
+
+
+func _pad_box(box: Rect2, on: bool) -> void:
+	draw_rect(box, Color(COL, 0.2 if on else 0.07))
+	draw_rect(box, Color(COL, 0.55 if on else 0.28), false, 1.0)
 
 
 ## 단추 그림: 글자 없이 모양으로만

@@ -1,7 +1,8 @@
 extends Node
 ## 헤드리스 마당 점검: 새 판 → 다섯 마당을 차례로 열고 장승을 밟는다.
 ## 요괴가 남아 있으면 출구가 닫혀 있는지 보고, 다 쓰러뜨린 뒤 출구로 넘어간다.
-## 마지막 마을 뜰에서는 대왕 요괴와 싸워 쓰러뜨리고, 남은 요괴까지 쓰러뜨린 뒤 정수를 마셔 끝 화면까지 간다.
+## 마지막 마을 뜰에서는 대왕 요괴와 싸워 쓰러뜨리고, 이어하기로 다시 열어도 쓰러진 채인지 본 뒤,
+## 남은 요괴까지 쓰러뜨리고 정수를 마셔 끝 화면까지 간다.
 ## 실행: godot --headless --path . res://tests/stages_test.tscn
 ## 2인: godot --headless --path . res://tests/stages_test.tscn -- coop (첫 마당에서 2P 가 들어와 끝까지 같이 간다)
 ## 마지막 줄에 "STAGES OK" 가 찍히면 통과.
@@ -229,6 +230,40 @@ func _boss_stage() -> void:
 	_check(not essence.asking, "요괴가 남았는데 정수를 마시겠냐고 물음")
 	print("  요괴가 남으면 정수에 손이 닿지 않음: 됨")
 
+	# 8-1) 요괴 둘을 더 쓰러뜨리고 앱을 껐다 켠 것처럼 이어하면: 쓰러뜨린 것은 그대로 쓰러져 있다
+	var gone: Array[int] = []
+	for id in stage._alive.keys():
+		if gone.size() < 2:
+			gone.append(id)
+	for id in gone:
+		(stage._alive[id] as Enemy).die(p, true)
+	await _frames(5)
+	var left := stage.remaining_enemies()
+	var saved := Game.read_save()
+	_check(bool(saved.get("boss_down", false)), "대왕 요괴를 쓰러뜨렸는데 저장되지 않음")
+	_check((saved.get("killed", []) as Array).size() == gone.size(), "쓰러뜨린 요괴가 저장되지 않음")
+	Game.continue_game()
+	await _wait_new_stage(stage)
+	stage = Game.stage
+	boss = stage.boss
+	p = stage.players[0]
+	for e in stage._alive.values():
+		if is_instance_valid(e):
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+	_check(boss.act == DaewangBoss.Act.DEAD and not boss.is_in_group("enemies"), "이어했더니 쓰러뜨린 대왕 요괴가 다시 섬")
+	_check(not boss.bar_visible(), "이어했더니 쓰러진 대왕 요괴의 체력 막대가 보임")
+	_check(stage.remaining_enemies() == left, "이어했더니 남은 요괴 수가 다름 (%d / %d)" % [stage.remaining_enemies(), left])
+	for id in gone:
+		_check(not stage._alive.has(id), "이어했더니 쓰러뜨린 요괴가 다시 섬 (%d번)" % id)
+	await _until(func() -> bool: return boss.essence != null, 30)
+	_check(boss.essence != null, "이어했더니 정수가 드러나지 않음")
+	essence = boss.essence
+	await _frames(90)   # 정수가 다 드러나야 손이 닿는다
+	p.teleport_to(Vector2(boss.global_position.x - 14.0, boss.floor_y))
+	p.facing = 1
+	await _frames(5)
+	print("  이어해도 쓰러뜨린 대왕 요괴와 요괴는 그대로: 됨")
+
 	# 9) 남은 요괴를 쓰러뜨리고: 상호작용 키 → 물음 → 한 번 더 → 마신다 → 끝 이야기 → 끝 화면
 	for e in stage._alive.values():
 		if is_instance_valid(e):
@@ -299,6 +334,17 @@ func _tap(keycode: Key) -> void:
 	await _frames(3)
 	_key(keycode, false)
 	await _frames(3)
+
+
+## 이어하기로 같은 마당을 다시 열었을 때: 새 마당이 다 설 때까지
+func _wait_new_stage(old: Stage) -> void:
+	for i in 600:
+		await _frames(1)
+		var s := Game.stage
+		if s != null and is_instance_valid(s) and s != old and s.is_node_ready() and s.map != null:
+			await _frames(10)
+			return
+	_check(false, "이어하기로 마당이 다시 열리지 않음")
 
 
 func _wait_scene(scene_name: String, limit: int) -> Node:

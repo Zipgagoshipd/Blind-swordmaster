@@ -1,6 +1,6 @@
 extends Node
-## 헤드리스 메뉴 점검: 처음 화면 → 설정과 키 바꾸기 → 새로하기 → 장승에서 저장 → 일시정지 →
-## 처음 화면으로 → 이어하기로 장승 앞에서 다시 시작 → 업적 기록.
+## 헤드리스 메뉴 점검: 처음 화면 → 설정과 키 바꾸기 → 새로하기 → 장승에서 저장 → 요괴를 쓰러뜨리면 저장 →
+## 일시정지 → 처음 화면으로 → 이어하기로 장승 앞에서 다시 시작 (쓰러뜨린 요괴는 다시 서지 않음) → 업적 기록.
 ## 실행: godot --headless --path . res://tests/menu_test.tscn
 ## 마지막 줄에 "MENU OK" 가 찍히면 통과. 점검이 만든 저장 파일은 끝에 지운다.
 
@@ -8,6 +8,8 @@ const TITLE := "res://scenes/ui/title.tscn"
 const USER_FILES: Array[String] = ["user://save.json", "user://settings.json", "user://achievements.json"]
 
 var _failed := false
+var _gone: Array[int] = []     ## 첫 판에서 쓰러뜨린 요괴 번호
+var _left := 0                 ## 그 뒤 남은 요괴 수
 
 
 func _ready() -> void:
@@ -31,6 +33,7 @@ func _run() -> void:
 	await _key_rebinding(title)
 	await _new_game(title)
 	await _checkpoint_save()
+	await _kill_save()
 	await _pause()
 	await _continue()
 	_achievement()
@@ -112,7 +115,7 @@ func _key_rebinding(title: Node) -> void:
 	await _tap(KEY_ENTER)
 	var keys: KeyBindPanel = panel.keys
 	_check(keys.visible, "키 바꾸기가 열리지 않음")
-	for i in 5:
+	for i in 6:
 		await _tap(KEY_DOWN)
 	_check(keys.list.current_id() == "attack", "공격 줄로 가지 않음 (%s)" % keys.list.current_id())
 	await _tap(KEY_ENTER)
@@ -174,6 +177,23 @@ func _checkpoint_save() -> void:
 	print("장승 저장: 됨")
 
 
+## 요괴를 쓰러뜨리면 곧바로 저장된다
+func _kill_save() -> void:
+	var stage := Game.stage
+	var before := stage.remaining_enemies()
+	for id in stage._alive.keys():
+		if _gone.size() < 2:
+			_gone.append(id)
+	for id in _gone:
+		(stage._alive[id] as Enemy).die(stage.players[0], true)
+	await _frames(5)
+	_left = stage.remaining_enemies()
+	_check(_left == before - 2, "요괴를 쓰러뜨렸는데 남은 수가 줄지 않음 (%d → %d)" % [before, _left])
+	var saved := _saved_kills()
+	_check(saved.has(_gone[0]) and saved.has(_gone[1]), "쓰러뜨린 요괴가 저장되지 않음 (%s)" % str(saved))
+	print("쓰러뜨린 요괴 저장: 됨")
+
+
 func _pause() -> void:
 	var stage := Game.stage
 	await _tap(KEY_ESCAPE)
@@ -212,6 +232,9 @@ func _continue() -> void:
 	_check(Game.resume_checkpoint == 0 and stage.checkpoints[0].active, "저장된 장승이 켜져 있지 않음")
 	var d := stage.players[0].global_position.distance_to(stage.checkpoints[0].global_position)
 	_check(d < 32.0, "장승 앞에서 시작하지 않음 (거리 %.0f)" % d)
+	_check(stage.remaining_enemies() == _left, "이어했더니 남은 요괴 수가 다름 (%d / %d)" % [stage.remaining_enemies(), _left])
+	for id in _gone:
+		_check(stage.killed.has(id) and not stage._alive.has(id), "쓰러뜨린 요괴가 다시 섬 (%d번)" % id)
 	print("이어하기: 됨")
 
 
@@ -243,6 +266,14 @@ func _wait_stage(index: int) -> void:
 			break
 	_check(Game.stage != null and Game.stage_index == index, "%d번째 마당이 열리지 않음" % (index + 1))
 	await _frames(30)
+
+
+## 저장 파일의 쓰러뜨린 요괴 번호 (JSON 은 수를 실수로 읽는다)
+func _saved_kills() -> Array[int]:
+	var out: Array[int] = []
+	for v in Game.read_save().get("killed", []):
+		out.append(int(v))
+	return out
 
 
 func _first_key(layout: String, action: String) -> int:

@@ -1,7 +1,7 @@
 extends Node
 ## 게임 진행: 어느 스테이지를 하고 있는지, 장면 전환, 이야기 장면, 이번 판 기록, 이어하기 저장.
 ## 저장은 user://save.json 한 파일 (스팀 클라우드가 user:// 를 그대로 동기화할 수 있게).
-## 마당에 들어설 때와 장승을 깨울 때 저장하고, 끝까지 가면 지운다.
+## 마당에 들어설 때, 장승을 깨울 때, 요괴를 쓰러뜨릴 때 저장하고, 끝까지 가면 지운다.
 
 const STAGES: Array[String] = [
 	"res://data/stages/stage1.tres",
@@ -26,6 +26,8 @@ const FONT_PATHS: Array[String] = [
 var stage_index := 0
 var stage: Stage
 var resume_checkpoint := -1    ## 이어하기로 시작할 장승 번호 (-1 이면 스테이지 처음부터)
+var stage_kills: Array[int] = []   ## 이번 마당에서 쓰러뜨린 요괴 (맵에 적힌 순서 번호). 이어해도 살아나지 않는다.
+var boss_down := false         ## 이번 마당의 대왕 요괴를 쓰러뜨렸나
 var story_part := "prologue"   ## 이야기 장면에서 보여 줄 것: "prologue" 또는 "epilogue"
 var story_replay := false      ## 설정에서 다시 보는 중이면 끝난 뒤 처음 화면으로
 
@@ -76,13 +78,23 @@ func continue_game() -> void:
 	parries = int(data.get("parries", 0))
 	deaths = int(data.get("deaths", 0))
 	coop_played = bool(data.get("coop_played", false))
-	start_stage(int(data.get("stage", 0)), int(data.get("checkpoint", -1)))
+	stage_kills.clear()
+	var kills = data.get("killed", [])
+	if typeof(kills) == TYPE_ARRAY:
+		for id in kills:
+			stage_kills.append(int(id))
+	boss_down = bool(data.get("boss_down", false))
+	start_stage(int(data.get("stage", 0)), int(data.get("checkpoint", -1)), true)
 
 
 ## 스테이지를 연다. checkpoint 가 0 이상이면 그 장승 앞에서 시작한다.
-func start_stage(index: int, checkpoint := -1) -> void:
+## keep_kills 면 쓰러뜨린 요괴 기록을 그대로 둔다 (이어하기). 아니면 새 마당이라 지운다.
+func start_stage(index: int, checkpoint := -1, keep_kills := false) -> void:
 	stage_index = clampi(index, 0, STAGES.size() - 1)
 	resume_checkpoint = checkpoint
+	if not keep_kills:
+		stage_kills.clear()
+		boss_down = false
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	save_progress()
@@ -166,6 +178,18 @@ func on_checkpoint(index: int) -> void:
 	save_progress()
 
 
+## 맵의 요괴를 쓰러뜨렸다: 곧바로 저장해 앱을 껐다 켜도 다시 살아나지 않게
+func on_enemy_killed(spawn_id: int) -> void:
+	if not stage_kills.has(spawn_id):
+		stage_kills.append(spawn_id)
+	save_progress()
+
+
+func on_boss_down() -> void:
+	boss_down = true
+	save_progress()
+
+
 ## 눈치채지 못한 적의 등 뒤를 베었다
 func on_backstab() -> void:
 	assassinations += 1
@@ -205,6 +229,8 @@ func save_progress() -> void:
 		"parries": parries,
 		"deaths": deaths,
 		"coop_played": coop_played,
+		"killed": stage_kills,
+		"boss_down": boss_down,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:

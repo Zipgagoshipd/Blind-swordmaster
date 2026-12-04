@@ -6,6 +6,7 @@ extends Node
 ##   down=1@90 은 90프레임에 2P(1)를 쓰러뜨린다
 ##   kill=120 은 120프레임에 마당의 요괴를 (대왕 요괴까지) 모두 쓰러뜨린다
 ##   touch=1 은 휴대폰처럼 화면 단추를 띄운다
+##   boss_down=1 은 이어하기처럼 대왕 요괴가 이미 쓰러진 채로 띄운다
 ##   scene=res://scenes/ui/ending.tscn 처럼 스테이지 말고 다른 장면을 띄울 수도 있다
 ##   이야기 장면은 scene=res://scenes/story/story.tscn story=epilogue advance=1.5 (글이 저절로 넘어가는 초)
 
@@ -65,6 +66,8 @@ func _ready() -> void:
 				StoryPlayer.auto_advance = float(kv[1])
 			"kill":
 				_kill = int(kv[1])
+			"boss_down":
+				Game.boss_down = kv[1] == "1"
 			"touch":
 				Controls.touch_seen = kv[1] == "1"
 				Controls.touch_last = Controls.touch_seen

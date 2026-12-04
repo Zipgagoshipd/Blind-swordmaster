@@ -1,10 +1,12 @@
 extends Node
 ## 헤드리스 휴대폰 조작 점검: 화면 단추로 걷기·뛰기·베기, 여러 손가락 함께, 조용히 걷기 켜고 끄기,
-## 멈춤 단추, 휴대폰 뒤로 가기 (게임 중 멈춤 → 한 번 더면 다시 돌기), 화면으로 할 때는 키 이름을 숨기기.
+## 아래 칸 + 뛰기로 발판 내려가기, 멈춤 단추, 휴대폰 뒤로 가기 (게임 중 멈춤 → 한 번 더면 다시 돌기),
+## 화면으로 할 때는 키 이름을 숨기기, 키보드 S + Space 로 발판 내려가기.
 ## 실행: godot --headless --path . res://tests/touch_test.tscn
 ## 마지막 줄에 "TOUCH OK" 가 찍히면 통과.
 
 const STAGE_SCENE := preload("res://scenes/stage/stage.tscn")
+const LEDGE := Vector2i(33, 6)      ## 발판 위 칸 (tests/ledge.txt)
 
 var stage: Stage
 var p1: Swordsman
@@ -17,7 +19,7 @@ func _ready() -> void:
 	Controls.touch_seen = true      # 휴대폰에서 켠 것처럼
 	Controls.touch_last = true
 	var data := StageData.new()
-	data.map_path = "res://tests/arena.txt"
+	data.map_path = "res://tests/ledge.txt"
 	data.theme = "bamboo"
 	stage = STAGE_SCENE.instantiate()
 	stage.data = data
@@ -33,9 +35,11 @@ func _run() -> void:
 	await _walk_and_jump()
 	await _many_fingers()
 	await _quiet_toggle()
+	await _drop_through()
 	await _pause_button()
 	await _go_back()
 	await _key_label()
+	await _drop_keys()
 	if not _failed:
 		print("TOUCH OK")
 		Sfx.quit_game(0)
@@ -45,7 +49,7 @@ func _run() -> void:
 
 ## 판 오른쪽을 누르고 있으면 걷고, 뛰기 단추로 뛴다
 func _walk_and_jump() -> void:
-	var stick := TouchControls.STICK.get_center()
+	var stick := TouchControls.PAD_C
 	var x := p1.global_position.x
 	_touch(0, stick + Vector2(26.0, 0.0), true)
 	await _frames(30)
@@ -73,7 +77,7 @@ func _walk_and_jump() -> void:
 
 ## 걸으면서 베기: 손가락 둘을 따로 따라간다
 func _many_fingers() -> void:
-	var stick := TouchControls.STICK.get_center()
+	var stick := TouchControls.PAD_C
 	var x := p1.global_position.x
 	_touch(0, stick + Vector2(26.0, 0.0), true)
 	await _frames(6)
@@ -91,7 +95,7 @@ func _many_fingers() -> void:
 
 ## 조용히 걷기 단추는 누를 때마다 켜고 끈다
 func _quiet_toggle() -> void:
-	var stick := TouchControls.STICK.get_center()
+	var stick := TouchControls.PAD_C
 	await _tap(2, _button("quiet"))
 	_touch(0, stick + Vector2(26.0, 0.0), true)
 	await _frames(20)
@@ -102,6 +106,44 @@ func _quiet_toggle() -> void:
 	_touch(0, stick + Vector2(26.0, 0.0), false)
 	await _frames(20)
 	print("조용히 걷기 단추: 됨")
+
+
+## 발판 위에서: 그냥 뛰면 위로, 조용히 걷는 중에 뛰어도 위로, 아래 칸을 누른 채 뛰면 아래로
+func _drop_through() -> void:
+	var y := await _stand_on_ledge()
+	await _tap(1, _button("jump"))
+	_check(await _top_after_jump() < y - 24.0, "발판 위에서 뛰기 단추로 뛰지 않음")
+	await _frames(40)
+	await _tap(2, _button("quiet"))
+	await _tap(1, _button("jump"))
+	_check(await _top_after_jump() < y - 24.0, "조용히 걷는 중에 뛰었더니 발판 아래로 떨어짐")
+	await _frames(40)
+	await _tap(2, _button("quiet"))
+	_check(p1.is_on_floor() and absf(p1.global_position.y - y) < 2.0, "뛰고 나서 발판 위로 돌아오지 않음")
+	var down := TouchControls.DOWN_BOX.get_center()
+	_touch(0, down, true)
+	await _frames(3)
+	_check(Controls.slot(0).pressed("down") and is_zero_approx(Controls.slot(0).move), "아래 칸을 눌렀는데 아래가 아님")
+	await _tap(1, _button("jump"))
+	await _frames(40)
+	_touch(0, down, false)
+	_check(p1.global_position.y > y + 40.0 and p1.is_on_floor(), "아래 칸을 누른 채 뛰어도 발판 아래로 내려가지 않음")
+	await _frames(10)
+	print("아래 칸으로 발판 내려가기: 됨")
+
+
+## 키보드: S 를 누른 채 Space 면 발판 아래로
+func _drop_keys() -> void:
+	var y := await _stand_on_ledge()
+	_key(KEY_S, true)
+	await _frames(2)
+	_key(KEY_SPACE, true)
+	await _frames(3)
+	_key(KEY_SPACE, false)
+	await _frames(40)
+	_key(KEY_S, false)
+	_check(p1.global_position.y > y + 40.0 and p1.is_on_floor(), "S 를 누른 채 Space 를 눌러도 발판 아래로 내려가지 않음")
+	print("S + Space 로 발판 내려가기: 됨")
 
 
 ## 멈춤 단추: 멈추고, 멈춘 동안에는 화면 단추를 숨긴다
@@ -150,6 +192,32 @@ func _key_label() -> void:
 
 
 # ---------------------------------------------------------------- 도구
+
+## 발판 위에 세우고 발 높이를 돌려준다
+func _stand_on_ledge() -> float:
+	p1.respawn_at(stage.map.cell_feet(LEDGE))
+	stage.camera.snap_to_target()
+	await _frames(20)
+	_check(p1.is_on_floor() and p1.on_oneway, "발판 위에 서지 않음")
+	return p1.global_position.y
+
+
+## 뛰고 나서 가장 높이 오른 발 높이
+func _top_after_jump() -> float:
+	var top := p1.global_position.y
+	for i in 30:
+		await _frames(1)
+		top = minf(top, p1.global_position.y)
+	return top
+
+
+func _key(keycode: Key, pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = keycode
+	ev.keycode = keycode
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+
 
 func _find_touch(n: Node) -> TouchControls:
 	for c in n.get_children():
