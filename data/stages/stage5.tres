@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/stage/stage_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+map_path = "res://levels/stage5.txt"
+theme = "village"
+bed_sound = "wind_loop"
+bed_db = -14.0

@@ -3,6 +3,7 @@ extends Node2D
 ## 그 소리가 퍼지며 대숲과 제목 글씨가 먹선으로 드러난 뒤 메뉴가 나온다.
 ## 메뉴: 이어하기, 새로하기, 설정, 끝내기. 키보드와 패드 모두로 고른다.
 ## 메뉴에 머무는 동안에도 검객은 가끔 지팡이를 두드린다.
+## 처음 켰을 때는 이야기 장면부터 보여 주고, 이야기가 끝나면 이 화면으로 돌아온다.
 
 enum Mode { WAIT, REVEAL, MENU, SETTINGS, CONFIRM, LEAVING }
 
@@ -50,7 +51,7 @@ var settings: SettingsPanel
 var _t := 0.0             ## 지금 상태에 들어온 뒤 지난 시간
 var _tap_t := 0.0
 var _residue := 0.0
-var _after_leave := ""    ## 어두워진 뒤 할 일: "new" 또는 "continue"
+var _after_leave := ""    ## 어두워진 뒤 할 일: "new", "continue", 또는 다시 볼 이야기 ("prologue", "epilogue")
 var _hero: Sprite2D
 var _hero_anim: SheetAnimator
 var _logo_echo: Sprite2D
@@ -68,6 +69,11 @@ var _fade: ColorRect
 func _ready() -> void:
 	Controls.in_menu = true
 	get_tree().paused = false
+	if not Settings.story_seen:
+		set_process(false)
+		set_process_input(false)
+		Game.play_story.call_deferred("prologue")
+		return
 	map = LevelMap.from_rows(PackedStringArray(MAP_ROWS))
 	vision.setup(map)
 	terrain.setup(map, "bamboo")
@@ -161,8 +167,10 @@ func _make_ui() -> void:
 	confirm.cancelled.connect(_back_to_menu)
 	settings = SettingsPanel.new()
 	settings.visible = false
+	settings.from_title = true
 	_ui.add_child(settings)
 	settings.closed.connect(_back_to_menu)
+	settings.story_requested.connect(_leave)
 	_fade = ColorRect.new()
 	_fade.color = Color("050508")
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -314,15 +322,19 @@ func _leave(what: String) -> void:
 
 func _go() -> void:
 	set_process(false)
-	if _after_leave == "continue":
-		Game.continue_game()
-	else:
-		Game.new_game()
+	match _after_leave:
+		"continue":
+			Game.continue_game()
+		"new":
+			Game.new_game()
+		_:
+			Game.play_story(_after_leave, true)
 
 
 # ---------------------------------------------------------------- 그리기
 
-## 설정을 여는 동안만 무대를 어둡게 덮는다
+## 설정을 여는 동안만 무대를 어둡게 덮는다 (설정에서 이야기를 고르면 어두워질 때까지)
 func _draw_ui() -> void:
-	if mode == Mode.SETTINGS:
+	var story_pick := _after_leave == "prologue" or _after_leave == "epilogue"
+	if mode == Mode.SETTINGS or (mode == Mode.LEAVING and story_pick):
 		_ui.draw_rect(Rect2(Vector2.ZERO, _ui.size), VEIL)

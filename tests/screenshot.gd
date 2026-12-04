@@ -4,7 +4,10 @@ extends Node
 ##   hold 는 "키@시작-끝" 목록 (물리 프레임 기준), at 은 시작 칸, boom 은 큰 소리를 낼 프레임
 ##   map=res://tests/arena.txt 로 다른 맵, enemy=b@14,10:-1 로 적을 세울 수 있다 (글자@칸:방향)
 ##   down=1@90 은 90프레임에 2P(1)를 쓰러뜨린다
+##   kill=120 은 120프레임에 마당의 요괴를 (대왕 요괴까지) 모두 쓰러뜨린다
+##   touch=1 은 휴대폰처럼 화면 단추를 띄운다
 ##   scene=res://scenes/ui/ending.tscn 처럼 스테이지 말고 다른 장면을 띄울 수도 있다
+##   이야기 장면은 scene=res://scenes/story/story.tscn story=epilogue advance=1.5 (글이 저절로 넘어가는 초)
 
 const STAGE_SCENE := "res://scenes/stage/stage.tscn"
 
@@ -18,6 +21,7 @@ var _map := ""
 var _enemies: Array[String] = []
 var _downs: Array[Vector2i] = []   ## (플레이어 번호, 프레임)
 var _scene := ""
+var _kill := -1
 
 
 func _ready() -> void:
@@ -55,11 +59,22 @@ func _ready() -> void:
 				_enemies.assign(kv[1].split(";"))
 			"scene":
 				_scene = kv[1]
+			"story":
+				Game.story_part = kv[1]
+			"advance":
+				StoryPlayer.auto_advance = float(kv[1])
+			"kill":
+				_kill = int(kv[1])
+			"touch":
+				Controls.touch_seen = kv[1] == "1"
+				Controls.touch_last = Controls.touch_seen
 			"down":
 				for item in kv[1].split(","):
 					var parts := item.split("@")
 					_downs.append(Vector2i(int(parts[0]), int(parts[1])))
 	DirAccess.make_dir_recursive_absolute(_out)
+	# 띄운 장면이 다른 장면으로 넘어가면 (이야기가 끝나면) 여기서 끝낸다
+	tree_exiting.connect(func() -> void: Sfx.quit_game())
 	# 이 노드는 멈추지 않지만, 띄운 장면은 실제 게임처럼 일시정지에 멈춰야 한다
 	if _scene != "":
 		var scene: Node = load(_scene).instantiate()
@@ -91,6 +106,10 @@ func _physics_process(_delta: float) -> void:
 			p.invincible = 0.0
 			p.hp = 1
 			p.take_damage(1, p.global_position + Vector2(10, 0))
+	if _frame == _kill and Stage.current:
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy:
+				(e as Enemy).die(Stage.current.players[0], true)
 	if _frame == _boom and SoundVision.current:
 		SoundVision.current.big_sound(1.0, 2.5)
 	for h in _holds:

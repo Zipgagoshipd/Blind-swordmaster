@@ -6,7 +6,7 @@ extends Node
 signal join_requested(kind: String, device: int)  # 2P 참여 ("kb2" 또는 "pad")
 signal pause_requested(player_index: int)
 
-const ACTIONS: Array[String] = ["left", "right", "jump", "quiet", "attack", "block", "sound"]
+const ACTIONS: Array[String] = ["left", "right", "jump", "quiet", "attack", "block", "sound", "interact"]
 const DEADZONE := 0.25      # 스틱 무시 범위
 const QUIET_TILT := 0.6     # 이보다 덜 기울이면 조용히 걷기
 const TRIGGER_ON := 0.45    # 트리거를 이만큼 당기면 눌림
@@ -21,6 +21,7 @@ const DEFAULTS := {
 		"attack": [{"key": KEY_J}],
 		"block": [{"key": KEY_K}],
 		"sound": [{"key": KEY_L}],
+		"interact": [{"key": KEY_E}],
 	},
 	"kb2": {
 		"left": [{"key": KEY_LEFT}],
@@ -30,6 +31,7 @@ const DEFAULTS := {
 		"attack": [{"key": KEY_KP_1}, {"key": KEY_PERIOD}],
 		"block": [{"key": KEY_KP_2}, {"key": KEY_SLASH}],
 		"sound": [{"key": KEY_KP_3}, {"key": KEY_SEMICOLON}],
+		"interact": [{"key": KEY_KP_5}, {"key": KEY_APOSTROPHE}],
 	},
 	"pad": {
 		"left": [{"button": JOY_BUTTON_DPAD_LEFT}, {"axis": JOY_AXIS_LEFT_X, "dir": -1}],
@@ -39,12 +41,14 @@ const DEFAULTS := {
 		"attack": [{"button": JOY_BUTTON_X}],
 		"block": [{"button": JOY_BUTTON_B}],
 		"sound": [{"button": JOY_BUTTON_Y}],
+		"interact": [{"button": JOY_BUTTON_RIGHT_SHOULDER}],
 	},
 }
 
 ## 2P 참여 키 (키보드 오른쪽). 패드는 아무 패드의 시작(Menu) 버튼.
 const JOIN_KEYS: Array[Key] = [KEY_KP_ENTER, KEY_ENTER]
 const PAUSE_KEYS: Array[Key] = [KEY_ESCAPE]
+const BACK_HOLD := 0.12          ## 휴대폰 뒤로 가기는 Esc 를 이만큼 누른 것으로 친다
 ## 키 바꾸기에서 쓸 수 없는 키 (일시정지, 2P 참여, 전체 화면)
 const RESERVED_KEYS: Array[Key] = [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11]
 
@@ -52,7 +56,7 @@ const LAYOUTS: Array[String] = ["kb1", "kb2", "pad"]
 const LAYOUT_NAMES := {"kb1": "키보드 1P", "kb2": "키보드 2P", "pad": "패드"}
 const ACTION_NAMES := {
 	"left": "왼쪽", "right": "오른쪽", "jump": "뛰기", "quiet": "조용히 걷기",
-	"attack": "공격", "block": "막기", "sound": "소리 내기",
+	"attack": "공격", "block": "막기", "sound": "소리 내기", "interact": "상호작용",
 }
 
 ## 글자로 적기 어려운 키는 짧은 기호로
@@ -78,6 +82,12 @@ var bindings := {}               # 실제로 쓰는 배치 (기본값 + 사용�
 var slots: Array[InputSlot] = []
 var p1_pad := -1                 # 1P 가 쓰는 패드 (-1 이면 키보드만)
 var in_menu := true              # 메뉴에서 만진 패드는 곧바로 1P 패드가 된다
+var touch_seen := OS.has_feature("mobile")   # 화면을 만진 적이 있나 (그러면 화면 단추를 보인다)
+var touch_last := OS.has_feature("mobile")   # 마지막으로 쓴 것이 화면인가 (그러면 누를 키 이름을 보이지 않는다)
+var touch_held := {}             # 화면 단추로 누르고 있는 동작 (1P)
+var touch_move := 0.0            # 화면 단추의 좌우 (-1, 0, 1)
+
+var _back_hold := 0.0            # 휴대폰 뒤로 가기를 Esc 로 누르고 있는 남은 시간
 
 
 func _ready() -> void:
@@ -91,7 +101,31 @@ func _ready() -> void:
 	slots[0].kb_layout = "kb1"
 	_load_bindings()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	get_tree().root.go_back_requested.connect(go_back)
 	show_cursor(false)
+
+
+## 휴대폰의 뒤로 가기는 Esc 를 잠깐 누른 것과 같다 (게임 중이면 멈춤, 메뉴에서는 돌아가기)
+func go_back() -> void:
+	if _back_hold > 0.0:
+		return
+	_back_hold = BACK_HOLD
+	_press_escape(true)
+
+
+func _process(delta: float) -> void:
+	if _back_hold > 0.0:
+		_back_hold -= delta
+		if _back_hold <= 0.0:
+			_press_escape(false)
+
+
+func _press_escape(down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.physical_keycode = KEY_ESCAPE
+	ev.pressed = down
+	Input.parse_input_event(ev)
 
 
 ## 마우스 커서는 메뉴에서 마우스를 움직일 때만 보인다. 키나 패드를 만지거나 게임이 다시 돌면 숨는다.
@@ -127,6 +161,8 @@ func _read_slot(s: InputSlot) -> void:
 				if _pad_strength(pad, action) > 0.0:
 					on = true
 					break
+		if not on and s.index == 0 and touch_held.get(action, false):
+			on = true
 		state[action] = on
 	# 이동값: 키는 -1/1, 스틱은 기울인 정도까지 본다
 	var move_value := 0.0
@@ -142,6 +178,8 @@ func _read_slot(s: InputSlot) -> void:
 			if absf(v) > absf(move_value):
 				move_value = v
 		tilt = absf(move_value) > 0.0 and absf(move_value) < QUIET_TILT
+	if is_zero_approx(move_value) and s.index == 0:
+		move_value = touch_move
 	s.set_state(state, clampf(move_value, -1.0, 1.0), tilt)
 
 
@@ -179,12 +217,18 @@ func _pad_strength(pad: int, action: String) -> float:
 # ---------------------------------------------------------------- 장치 배정
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		touch_seen = true
+		touch_last = true
+		return
 	if event is InputEventMouseMotion:
 		show_cursor(in_menu or get_tree().paused)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		show_cursor(false)
 		var key := (event as InputEventKey).physical_keycode
+		if _back_hold <= 0.0:
+			touch_last = false
 		if in_menu:
 			return
 		if PAUSE_KEYS.has(key):
@@ -193,6 +237,7 @@ func _input(event: InputEvent) -> void:
 			join_requested.emit("kb2", -1)
 	elif event is InputEventJoypadButton and event.pressed:
 		show_cursor(false)
+		touch_last = false
 		var device: int = event.device
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and not in_menu:
 			if device == p1_pad:
@@ -314,6 +359,22 @@ func key_taken_by_other(layout: String, keycode: Key) -> bool:
 			if e.has("key") and int(e["key"]) == keycode:
 				return true
 	return false
+
+
+## 그 사람이 지금 쓰는 장치(패드가 있으면 패드)에서 이 동작의 첫 키 이름. 화면에 누를 키를 보여 줄 때 쓴다.
+func action_label(s: InputSlot, action: String) -> String:
+	if s.index == 0 and touch_last:
+		return ""   # 화면 단추로 하는 중이면 키 이름은 보이지 않는다
+	var pad := s.pad if s.index > 0 else p1_pad
+	if pad >= 0 and Input.get_connected_joypads().has(pad):
+		var buttons: Array = bindings["pad"][action]
+		if not buttons.is_empty():
+			return _one_label(buttons[0])
+	if s.kb_layout != "":
+		var keys: Array = bindings[s.kb_layout][action]
+		if not keys.is_empty():
+			return _one_label(keys[0])
+	return ""
 
 
 ## 설정 화면에 쓰는 글자: 그 동작에 묶인 것 모두

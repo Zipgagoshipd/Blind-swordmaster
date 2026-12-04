@@ -390,7 +390,7 @@ func on_wave(wave: SoundWave, strength: float) -> void:
 		hear(wave.origin_px, wave.hear * strength, wave.source)
 
 
-## 큰 소리(천둥, 북, 범종)가 나면 화면 안의 적이 하얗게 드러난다.
+## 큰 소리(천둥, 북, 대왕 요괴의 호령)가 나면 화면 안의 적이 하얗게 드러난다.
 func on_flash(strength: float) -> void:
 	if state == State.DEAD:
 		return

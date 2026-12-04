@@ -2,7 +2,7 @@ class_name Stage
 extends Node2D
 ## 스테이지 한 판: 맵을 읽어 지형을 만들고 플레이어와 적, 장승, 환경 소리를 세운다.
 ## 모두 쓰러지면 마지막 장승에서 다시 시작한다. 죽인 적은 되살아나지 않는다.
-## 출구(솟대)에 닿으면 다음 마당으로, 종루에서는 종을 울리면 끝난다.
+## 출구(솟대)에 닿으면 다음 마당으로. 마지막 마당에서는 대왕 요괴를 쓰러뜨리고 그 정수를 마시면 끝난다.
 
 signal respawned   ## 모두 쓰러졌다가 장승 앞에서 다시 일어났다 (보스가 처음 상태로 돌아간다)
 
@@ -25,11 +25,15 @@ const ENEMY_SCENES := {
 	"f": preload("res://scenes/enemy/fox.tscn"),
 	"r": preload("res://scenes/enemy/spider.tscn"),
 	"u": preload("res://scenes/enemy/burrower.tscn"),
+	"k": preload("res://scenes/enemy/royal_guard.tscn"),
 }
+const BOSS_SCENE := preload("res://scenes/boss/daewang.tscn")
 
 const STELE_CODES := "123456789"   ## 맵의 숫자 자리에는 옛 비석이 선다
 const RESPAWN_DELAY := 1.8
 const LEAVE_TIME := 1.1         ## 출구에 닿은 뒤 화면이 어두워지는 시간
+const ENDING_TIME := 2.4        ## 정수를 마신 뒤 화면이 하얗게 밝아지는 시간
+const ENDING_FADE := Color(0.96, 0.95, 0.9)
 const RAIN_AMBIENT := 0.05      ## 비 오는 날 늘 보이는 윤곽 밝기
 const RAIN_MASKING := 0.75      ## 빗소리가 적 발소리를 덮는 정도
 const REVIVE_TIME := 1.5        ## 동료 곁에서 막기를 누르고 있어야 하는 시간
@@ -52,12 +56,12 @@ var goal_point := Vector2.ZERO  ## 스테이지의 목적지 (출구 X, 없으�
 var _goal_steps := PackedInt32Array()  ## 칸마다 목적지까지 빈 칸을 따라가는 걸음 수 (-1 은 못 감)
 var killed := {}                ## 죽인 적의 spawn_id
 var _alive := {}                ## spawn_id → 살아 있는 적
-var boss: BellBoss
+var boss: DaewangBoss
 var pause_menu: PauseMenu
 var _respawn_timer := 0.0
 var _fade_in := 0.0
 var _leaving := 0.0
-var _ending := false            ## 마지막 종을 울려 끝 화면으로 가는 중
+var _ending := 0.0              ## 정수를 마시고 하얗게 밝아지는 중 (남은 시간)
 
 @onready var far: FarLayers = $Far
 @onready var backdrop: Node2D = $Backdrop
@@ -196,13 +200,13 @@ func _spawn_exit() -> void:
 		entities.add_child(gate)
 
 
-## 종루의 범종 (맵의 @ 가 종이 매달린 자리)
+## 대왕 요괴 (맵의 @ 가 서서 기다리는 자리)
 func _spawn_boss() -> void:
 	var spots := map.entities_with("@")
 	if spots.is_empty():
 		return
-	boss = BellBoss.new()
-	boss.hang_cell = spots[0]["cell"]
+	boss = BOSS_SCENE.instantiate()
+	boss.position = map.cell_feet(spots[0]["cell"])
 	entities.add_child(boss)
 
 
@@ -224,7 +228,7 @@ func _setup_weather() -> void:
 		drift.setup(data.theme)
 
 
-## 일시정지 메뉴 (멈춘 동안에도 돌아가는 층)
+## 일시정지 메뉴 (멈춘 동안에도 돌아가는 층)과 휴대폰 화면 단추
 func _setup_pause() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
@@ -233,6 +237,10 @@ func _setup_pause() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.stage = self
 	layer.add_child(pause_menu)
+	var touch_layer := CanvasLayer.new()
+	touch_layer.layer = 7
+	add_child(touch_layer)
+	touch_layer.add_child(TouchControls.new())
 
 
 func _spawn_checkpoints() -> void:
@@ -344,7 +352,7 @@ func _goal_distance(p: Player) -> float:
 	return goal_steps_at(p.global_position)
 
 
-## 그 자리에서 출구(없으면 종루의 종)까지 빈 칸을 따라가는 걸음 수. 길이 없는 칸이면 곧은 거리를 칸으로.
+## 그 자리에서 출구(없으면 대왕 요괴의 자리)까지 빈 칸을 따라가는 걸음 수. 길이 없는 칸이면 곧은 거리를 칸으로.
 func goal_steps_at(world_pos: Vector2) -> float:
 	var c := map.cell_of(world_pos + Vector2(0.0, -4.0))
 	if map.in_bounds(c) and not _goal_steps.is_empty():
@@ -422,13 +430,13 @@ func _apply_post(enemy: Enemy, cell: Vector2i) -> void:
 
 func on_enemy_killed(e: Enemy) -> void:
 	if e.spawn_id < 0:
-		return   # 범종이 불러낸 것은 맵의 요괴로 세지 않는다
+		return   # 대왕 요괴와 그가 불러낸 호위는 맵의 요괴로 세지 않는다
 	killed[e.spawn_id] = true
 	_alive.erase(e.spawn_id)
 
 
-## 아직 남은 요괴 수. 이것이 0 이 되어야 출구가 열리고 마지막 종을 칠 수 있다.
-## 범종 요괴는 쓰러뜨리기 전까지 하나로 센다 (불러낸 흉내 요괴는 세지 않는다).
+## 아직 남은 요괴 수. 이것이 0 이 되어야 출구가 열리고 정수를 마실 수 있다.
+## 대왕 요괴는 쓰러뜨리기 전까지 하나로 센다 (불러낸 호위는 세지 않는다).
 func remaining_enemies() -> int:
 	var n := 0
 	for e in _alive.values():
@@ -476,15 +484,20 @@ func _respawn_all() -> void:
 	respawned.emit()
 
 
-## 출구에 닿았거나 마지막 종을 울려 넘어가는 중인가 (그동안은 멈출 수 없다)
+## 출구에 닿았거나 정수를 마셔 넘어가는 중인가 (그동안은 멈출 수 없다)
 func is_leaving() -> bool:
-	return _leaving > 0.0 or _ending
+	return _leaving > 0.0 or _ending > 0.0
 
 
-## 마지막 종의 울림이 가라앉았다: 천천히 어두워진 뒤 끝 화면으로
-func finish_with_fade() -> void:
-	_ending = true
-	_leaving = LEAVE_TIME * 2.0
+## 정수를 마셨다: 화면이 하얗게 밝아진 뒤 끝 이야기로
+func drink_essence() -> void:
+	if _ending > 0.0:
+		return
+	_ending = ENDING_TIME
+	hud.fade_color = ENDING_FADE
+	for p in players:
+		p.control_lock = ENDING_TIME + 1.0
+		p.cancel_actions()
 
 
 ## 출구에 닿았다: 어두워진 뒤 다음 마당으로
@@ -509,17 +522,19 @@ func _physics_process(delta: float) -> void:
 	_update_fade(delta)
 
 
-## 모두 쓰러지면 어두워졌다가 장승 앞에서 다시 밝아진다. 출구에 닿아도 어두워진다.
+## 모두 쓰러지면 어두워졌다가 장승 앞에서 다시 밝아진다. 출구에 닿아도 어두워진다. 정수를 마시면 하얗게 밝아진다.
 func _update_fade(delta: float) -> void:
+	if _ending > 0.0:
+		_ending -= delta
+		hud.fade = clampf(1.0 - _ending / ENDING_TIME, 0.0, 1.0)
+		if _ending <= 0.0:
+			Game.drink_essence()
+		return
 	if _leaving > 0.0:
 		_leaving -= delta
-		var total := LEAVE_TIME * (2.0 if _ending else 1.0)
-		hud.fade = clampf(1.0 - _leaving / total, 0.0, 1.0)
+		hud.fade = clampf(1.0 - _leaving / LEAVE_TIME, 0.0, 1.0)
 		if _leaving <= 0.0:
-			if _ending:
-				Game.finish_game()
-			else:
-				Game.on_stage_cleared()
+			Game.on_stage_cleared()
 		return
 	if _respawn_timer > 0.0:
 		_respawn_timer -= delta

@@ -34,10 +34,9 @@ SW_LEG = Mat(26, rim=26, shade=26, inner=110)
 SW_LEG_BACK = Mat(16, rim=16, shade=16, inner=None)
 SW_FACE = Mat(24, rim=24, shade=24, inner=None, group="head")
 SW_HAND = Mat(70, rim=70, shade=70, inner=120)
-SW_BEARD = Mat(150, rim=150, shade=150, inner=None, group="head")
 SW_HAT = Mat(16, rim=16, shade=16, inner=None, group="head")
 
-# 머리는 손으로 찍는다. O 윤곽, h 갓, k 얼굴(챙 그늘), b 흰 수염. 기준점은 얼굴 가운데 (4, 7).
+# 머리는 손으로 찍는다. O 윤곽, h 갓, k 얼굴(챙 그늘). 젊은 얼굴이라 수염이 없다. 기준점은 얼굴 가운데 (4, 7).
 # 갓 챙은 따로 선으로 긋는다 (5번 줄을 가로지른다).
 SW_HEAD = [
     "...OOO...",
@@ -49,10 +48,8 @@ SW_HEAD = [
     ".OkkkkkO.",
     ".OkkkkkkO",
     ".OkkkkkO.",
-    "..ObbbbO.",
-    "...ObbbO.",
-    "...ObbO..",
-    "....OO...",
+    "..OkkkO..",
+    "...OOO...",
 ]
 SW_HEAD_FWD = [
     "....OOO..",
@@ -64,10 +61,8 @@ SW_HEAD_FWD = [
     ".OkkkkkO.",
     ".OkkkkkkO",
     ".OkkkkkO.",
-    "..ObbbbO.",
-    "...ObbbO.",
-    "...ObbO..",
-    "....OO...",
+    "..OkkkO..",
+    "...OOO...",
 ]
 SW_HEAD_BACK = [
     "..OOO....",
@@ -79,10 +74,8 @@ SW_HEAD_BACK = [
     ".OkkkkkO.",
     ".OkkkkkkO",
     ".OkkkkkO.",
-    "..ObbbbO.",
-    "..ObbbO..",
-    "..ObbO...",
-    "...OO....",
+    "..OkkkO..",
+    "...OOO...",
 ]
 
 
@@ -197,22 +190,21 @@ def draw_swordsman(p):
     # 흰 동정 (목둘레 깃)
     P.line([add(neck, body((-2.0, 0.6))), add(neck, body((0.4, 1.2))), add(neck, body((1.8, 2.6)))], 175, clip=robe)
 
-    # 5. 앞팔과 넓은 소매 (수염은 그 앞에 늘어진다)
+    # 5. 앞팔과 넓은 소매
     upper = P.part(SW_ARM)
     sf = P.part(SW_SLEEVE)
     _sleeve(P, upper, sf, sh_f, elbow_f, hand_f, drape=4.4, trail=p["sleeve"])
     hand = P.part(SW_HAND)
     P.ellipse(hand, hand_f[0], hand_f[1], 1.2, 1.2)
 
-    # 6. 머리: 갓, 챙 그늘 속 얼굴, 흰 수염 (손으로 찍은 그림) 과 넓은 챙
+    # 6. 머리: 갓, 챙 그늘 속 얼굴 (손으로 찍은 그림) 과 넓은 챙
     tilt = p["tilt"]
     hat = P.part(SW_HAT)
     face = P.part(SW_FACE)
-    beard = P.part(SW_BEARD)
     look = lean * 0.5 + tilt
     head_map = SW_HEAD_FWD if look >= 9.0 else (SW_HEAD_BACK if look <= -5.0 else SW_HEAD)
     hx, hy = int(math.floor(head[0] + 0.5)) - 4, int(math.floor(head[1] + 0.5)) - 7
-    P.stamp(head_map, hx, hy, {"O": (face, 255), "h": (hat, None), "k": (face, None), "b": (beard, None)})
+    P.stamp(head_map, hx, hy, {"O": (face, 255), "h": (hat, None), "k": (face, None)})
     brim = (hx + 4.5, hy + 5.5)
     ba = math.radians(look * 0.7)
 
@@ -403,8 +395,6 @@ def draw_swordsman_lying():
     P.poly(robe, [(X - 9.0, 44.0), (X + 5.0, 42.6), (X + 7.0, 46.0), (X + 6.0, 48.0), (X - 10.0, 48.0)])
     face = P.part(SW_FACE)
     P.ellipse(face, X + 9.0, 45.5, 2.4, 2.3)
-    beard = P.part(SW_BEARD)
-    P.poly(beard, [(X + 9.0, 46.6), (X + 12.0, 46.4), (X + 15.0, 47.8), (X + 9.0, 48.0)])
     sleeve = P.part(SW_SLEEVE)
     P.poly(sleeve, [(X + 1.0, 44.0), (X + 8.0, 45.0), (X + 9.0, 48.0), (X + 1.0, 48.0)])
     hat = P.part(SW_HAT)

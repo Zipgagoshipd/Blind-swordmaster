@@ -13,6 +13,8 @@ var screen_shake := true
 var long_afterimage := false  # 쉬운 모드: 잔상을 길게
 var fullscreen := false
 var bindings := {}            # 키 재설정 결과. 비어 있으면 기본 배치.
+var story_seen := false       # 처음 이야기를 보았나 (보았으면 다음부터 곧바로 처음 화면)
+var ending_seen := false      # 끝 이야기를 보았나 (설정에서 다시 볼 수 있다)
 
 
 func _ready() -> void:
@@ -46,6 +48,8 @@ func load_settings() -> void:
 	screen_shake = bool(data.get("screen_shake", screen_shake))
 	long_afterimage = bool(data.get("long_afterimage", long_afterimage))
 	fullscreen = bool(data.get("fullscreen", fullscreen))
+	story_seen = bool(data.get("story_seen", story_seen))
+	ending_seen = bool(data.get("ending_seen", ending_seen))
 	var b = data.get("bindings", {})
 	if typeof(b) == TYPE_DICTIONARY:
 		bindings = b
@@ -58,6 +62,8 @@ func save_settings() -> void:
 		"screen_shake": screen_shake,
 		"long_afterimage": long_afterimage,
 		"fullscreen": fullscreen,
+		"story_seen": story_seen,
+		"ending_seen": ending_seen,
 		"bindings": bindings,
 	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
@@ -94,7 +100,8 @@ func _set_bus_volume(bus_name: String, value: float) -> void:
 
 
 func _apply_window() -> void:
-	if DisplayServer.get_name() == "headless":
+	# 휴대폰은 늘 꽉 찬 화면이다 (창으로 돌리면 몰입 모드가 풀린다)
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile"):
 		return
 	var mode := DisplayServer.window_get_mode()
 	if fullscreen:

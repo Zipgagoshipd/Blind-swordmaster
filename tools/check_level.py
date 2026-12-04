@@ -1,4 +1,4 @@
-"""레벨 글자 지도 검사: 시작(P)에서 모든 장승(C)과 출구(X, 없으면 종 @ 아래 바닥)에 걸어서 닿는지,
+"""레벨 글자 지도 검사: 시작(P)에서 모든 장승(C)과 출구(X, 없으면 대왕 요괴 @ 가 선 자리)에 걸어서 닿는지,
 한번 빠지면 출구로 못 돌아오는 칸이 없는지, 모든 요괴에게 닿는지 본다 (요괴를 다 잡아야 출구가 열린다).
 
 실행: python3 tools/check_level.py levels/stage1.txt [levels/stage2.txt ...]
@@ -15,7 +15,7 @@ from collections import deque
 SOLID = '#'
 ONEWAY = '='
 SPIKE = '^'
-GROUND_ENEMIES = "bamdgfu"
+GROUND_ENEMIES = "bamdgfuk"
 AIR_ENEMIES = "hr"
 
 
@@ -130,9 +130,7 @@ class Level:
         if exits:
             out.append(("출구", exits[0]))
         for bx, by in self.find('@'):
-            f = self.fall(bx, by + 1)
-            if f:
-                out.append(("종 아래", f))
+            out.append(("대왕 요괴", (bx, by)))
         return out
 
     def check(self):
@@ -143,7 +141,7 @@ class Level:
         seen, edges = self.reach(starts[0])
         goals = self.goals()
         if not goals:
-            print("  출구(X)도 종(@)도 없음")
+            print("  출구(X)도 대왕 요괴(@)도 없음")
             return False
         ok = True
         for name, cell in goals:

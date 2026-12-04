@@ -170,7 +170,7 @@ func emit(world_pos: Vector2, ch: int, radius_cells: float, strength := 1.0, hea
 	return w
 
 
-## 천둥, 북, 범종처럼 아주 큰 소리: 순간 모든 것이 하얗게 드러났다가 귀가 먹먹해진다.
+## 천둥, 북, 대왕 요괴의 호령처럼 아주 큰 소리: 순간 모든 것이 하얗게 드러났다가 귀가 먹먹해진다.
 func big_sound(strength := 1.0, deaf_seconds := 2.5) -> void:
 	flash = maxf(flash, strength)
 	if deaf_seconds >= _deaf_left:

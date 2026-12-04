@@ -1,12 +1,12 @@
 class_name ShockRing
 extends Node2D
-## 범종의 울음이 바닥을 타고 양쪽으로 퍼지는 충격. 땅에 붙어 있으면 맞고, 뛰어넘거나 막으면 괜찮다.
+## 대왕 요괴가 내려찍은 자리에서 바닥을 타고 양쪽으로 퍼지는 충격. 땅에 붙어 있으면 맞고, 뛰어넘거나 막으면 괜찮다.
 
 const COL := Color("ff5a2e")
 
 var speed := 170.0
 var max_radius := 260.0
-var source: Node2D        ## 막기 방향을 정할 때 쓰는 공격자 (범종)
+var source: Node2D        ## 막기 방향을 정할 때 쓰는 공격자 (대왕 요괴)
 var _r := 0.0
 var _hit := {}
 

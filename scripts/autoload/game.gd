@@ -1,5 +1,5 @@
 extends Node
-## 게임 진행: 어느 스테이지를 하고 있는지, 장면 전환, 이번 판 기록, 이어하기 저장.
+## 게임 진행: 어느 스테이지를 하고 있는지, 장면 전환, 이야기 장면, 이번 판 기록, 이어하기 저장.
 ## 저장은 user://save.json 한 파일 (스팀 클라우드가 user:// 를 그대로 동기화할 수 있게).
 ## 마당에 들어설 때와 장승을 깨울 때 저장하고, 끝까지 가면 지운다.
 
@@ -8,13 +8,15 @@ const STAGES: Array[String] = [
 	"res://data/stages/stage2.tres",
 	"res://data/stages/stage3.tres",
 	"res://data/stages/stage4.tres",
+	"res://data/stages/stage5.tres",
 ]
 const STAGE_SCENE := "res://scenes/stage/stage.tscn"
 const ENDING_SCENE := "res://scenes/ui/ending.tscn"
+const STORY_SCENE := "res://scenes/story/story.tscn"
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
 ## 마당을 지나면 깨는 업적 (마지막 마당은 끝에서 따로)
-const STAGE_ACHIEVEMENTS: Array[String] = ["STAGE_BAMBOO", "STAGE_VILLAGE", "STAGE_TEMPLE"]
+const STAGE_ACHIEVEMENTS: Array[String] = ["STAGE_BAMBOO", "STAGE_VILLAGE", "STAGE_TEMPLE", "STAGE_TOWER"]
 
 const FONT_PATHS: Array[String] = [
 	"res://assets/fonts/Galmuri11-Bold.ttf",
@@ -24,6 +26,8 @@ const FONT_PATHS: Array[String] = [
 var stage_index := 0
 var stage: Stage
 var resume_checkpoint := -1    ## 이어하기로 시작할 장승 번호 (-1 이면 스테이지 처음부터)
+var story_part := "prologue"   ## 이야기 장면에서 보여 줄 것: "prologue" 또는 "epilogue"
+var story_replay := false      ## 설정에서 다시 보는 중이면 끝난 뒤 처음 화면으로
 
 ## 이번 판 기록 (업적에 쓴다)
 var assassinations := 0
@@ -95,9 +99,38 @@ func on_stage_cleared() -> void:
 		finish_game()
 
 
-## 마지막 종을 울렸다: 끝 화면으로. 이어하기 저장은 지운다.
+## 이야기 장면을 연다. replay 면 설정에서 다시 보는 것이라 끝나면 처음 화면으로 돌아간다.
+func play_story(part: String, replay := false) -> void:
+	story_part = part
+	story_replay = replay
+	stage = null
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	Controls.in_menu = true
+	get_tree().change_scene_to_file(STORY_SCENE)
+
+
+## 이야기 장면이 끝났다 (건너뛰어도 같다)
+func on_story_finished(part: String) -> void:
+	if part == "epilogue":
+		Settings.ending_seen = true
+	else:
+		Settings.story_seen = true
+	Settings.save_settings()
+	if part == "epilogue" and not story_replay:
+		finish_game()
+	else:
+		to_title()
+
+
+## 대왕 요괴의 정수를 마셨다: 끝 이야기로
+func drink_essence() -> void:
+	SteamManager.unlock("ESSENCE")
+	play_story("epilogue")
+
+
+## 끝 이야기를 다 보았다: 끝 화면으로. 이어하기 저장은 지운다.
 func finish_game() -> void:
-	SteamManager.unlock("BELL_CLEANSED")
 	if deaths == 0:
 		SteamManager.unlock("NO_FALL")
 	if coop_played:

@@ -1,7 +1,7 @@
 extends Node
-## 헤드리스 마당 점검: 새 판 → 네 마당을 차례로 열고 장승을 밟는다.
+## 헤드리스 마당 점검: 새 판 → 다섯 마당을 차례로 열고 장승을 밟는다.
 ## 요괴가 남아 있으면 출구가 닫혀 있는지 보고, 다 쓰러뜨린 뒤 출구로 넘어간다.
-## 종루에서는 범종 요괴와 싸워 쓰러뜨리고, 남은 요괴까지 쓰러뜨린 뒤 맑아진 종을 쳐서 끝 화면까지 간다.
+## 마지막 마을 뜰에서는 대왕 요괴와 싸워 쓰러뜨리고, 남은 요괴까지 쓰러뜨린 뒤 정수를 마셔 끝 화면까지 간다.
 ## 실행: godot --headless --path . res://tests/stages_test.tscn
 ## 2인: godot --headless --path . res://tests/stages_test.tscn -- coop (첫 마당에서 2P 가 들어와 끝까지 같이 간다)
 ## 마지막 줄에 "STAGES OK" 가 찍히면 통과.
@@ -21,14 +21,15 @@ func _run() -> void:
 	# 장면이 바뀌어도 이 노드는 남도록 '지금 장면' 자리에서 비켜 선다
 	get_tree().current_scene = null
 	Game.new_game()
-	for i in 3:
+	for i in 4:
 		await _wait_stage(i)
 		await _second_player(i)
+		if i == 3:
+			_tower_lead()
 		await _walk_stage(i)
-	await _wait_stage(3)
-	await _second_player(3)
-	_tower_lead()
-	await _boss_fight()
+	await _wait_stage(4)
+	await _second_player(4)
+	await _boss_stage()
 	if not _failed:
 		print("STAGES OK" + (" (2인)" if _coop else ""))
 		Sfx.quit_game(0)
@@ -101,119 +102,153 @@ func _walk_stage(index: int) -> void:
 	print("  요괴 %d 모두 쓰러뜨리고 출구: 됨" % left)
 
 
-## 탑처럼 꺾여 오르는 마당: 같은 층에서 곧은 거리로는 가운데가 종에 가깝지만,
-## 실제로는 위로 오르는 오른쪽 틈 곁이 앞이다 (2인일 때 앞사람을 고르는 기준)
+## 탑처럼 꺾여 오르는 마당: 꼭대기 바로 아래 층에서 곧은 거리로는 오른쪽 끝이 출구에 가깝지만,
+## 실제로는 위로 오르는 왼쪽 틈 곁이 앞이다 (2인일 때 앞사람을 고르는 기준)
 func _tower_lead() -> void:
 	var stage := Game.stage
-	var by_gap := stage.map.cell_feet(Vector2i(39, 42))
-	var middle := stage.map.cell_feet(Vector2i(24, 42))
-	_check(middle.distance_to(stage.goal_point) < by_gap.distance_to(stage.goal_point), "탑 점검 자리가 맵과 맞지 않음")
-	_check(stage.goal_steps_at(by_gap) < stage.goal_steps_at(middle), "탑에서 오르는 틈 곁을 앞으로 보지 않음")
-	print("  탑에서 앞사람 고르기: 됨 (틈 곁 %.0f걸음, 가운데 %.0f걸음)" % [stage.goal_steps_at(by_gap), stage.goal_steps_at(middle)])
+	var by_gap := stage.map.cell_feet(Vector2i(10, 11))
+	var far_side := stage.map.cell_feet(Vector2i(36, 11))
+	_check(far_side.distance_to(stage.goal_point) < by_gap.distance_to(stage.goal_point), "탑 점검 자리가 맵과 맞지 않음")
+	_check(stage.goal_steps_at(by_gap) < stage.goal_steps_at(far_side), "탑에서 오르는 틈 곁을 앞으로 보지 않음")
+	print("  탑에서 앞사람 고르기: 됨 (틈 곁 %.0f걸음, 오른쪽 끝 %.0f걸음)" % [stage.goal_steps_at(by_gap), stage.goal_steps_at(far_side)])
 
 
-## 범종 요괴: 내려찍기를 피해 치고, 흔들기를 막아 세우고, 울음에 맞고, 쓰러뜨린 뒤 맑은 종을 친다.
-func _boss_fight() -> void:
+## 마지막 마당: 장승을 밟고 궁 뜰로. 대왕 요괴와 싸워 쓰러뜨리고, 남은 요괴까지 쓰러뜨린 뒤 정수를 마신다.
+func _boss_stage() -> void:
 	var stage := Game.stage
-	var boss := stage.boss
-	_check(boss != null, "종루에 종이 없음")
 	var p := stage.players[0]
-	_check(boss.state == BellBoss.State.SLEEP, "종이 처음부터 깨어 있음")
-	# 종루의 다른 요괴는 싸움에 끼지 않게 세워 둔다 (마지막 종 앞에서 쓰러뜨린다)
+	var boss := stage.boss
+	_check(boss != null, "마지막 마당에 대왕 요괴가 없음")
+	_check(boss.act == DaewangBoss.Act.SLEEP, "대왕 요괴가 처음부터 깨어 있음")
+	_check(stage.remaining_enemies() == stage._alive.size() + 1, "대왕 요괴가 남은 요괴 수에 들지 않음")
+	for cp: Checkpoint in stage.checkpoints:
+		p.teleport_to(cp.global_position)
+		await _frames(20)
+		_check(cp.active, "장승이 깨어나지 않음 (%d)" % cp.index)
+	print("  장승 %d개, 적 %d" % [stage.checkpoints.size(), stage._alive.size()])
+	# 마당의 다른 요괴는 싸움에 끼지 않게 세워 둔다 (정수 앞에서 쓰러뜨린다)
 	for e in stage._alive.values():
 		if is_instance_valid(e):
 			e.process_mode = Node.PROCESS_MODE_DISABLED
-	p.teleport_to(stage.map.cell_feet(Vector2i(14, 11)))
+
+	# 1) 뜰에 들어서면 호령하고 호위 둘을 부른다
+	_stand(boss, -110.0)
 	await _frames(5)
-	_check(boss.state != BellBoss.State.SLEEP, "종루에 올랐는데 종이 깨지 않음")
+	_check(boss.act != DaewangBoss.Act.SLEEP, "뜰에 들어섰는데 대왕 요괴가 깨어나지 않음")
 	var want_hp := boss.base_hp + (boss.coop_bonus_hp if _coop else 0)
-	_check(boss.max_hp == want_hp, "종 체력이 사람 수와 맞지 않음 (%d / %d)" % [boss.max_hp, want_hp])
-	await _frames(20)
-
-	# 1) 내려찍기: 옆에 떨어진 종을 친다
-	boss._target = p.global_position + Vector2(40, 0)
-	boss._move = BellBoss.Move.DROP
-	boss._set_state(BellBoss.State.SLIDE)
-	await _until(func() -> bool: return boss.state == BellBoss.State.DOWN, 300)
-	_check(boss.state == BellBoss.State.DOWN, "종이 내려앉지 않음")
-	_check(p.hp == p.max_hp, "옆에 있었는데 종에 맞음")
-	p.facing = 1
-	var before := boss.hp
-	await _slash_until_rise(boss)
-	_check(boss.hp < before, "내려앉은 종이 맞지 않음")
-	print("  내려찍기 피하고 치기: 됨 (%d → %d)" % [before, boss.hp])
-	await _until(func() -> bool: return boss.state == BellBoss.State.IDLE, 200)
-
-	# 2) 흔들기: 다가오는 종을 때맞춰 막으면 종이 떨어진다
-	p.teleport_to(stage.map.cell_feet(Vector2i(14, 11)))
-	p.invincible = 0.0
+	_check(boss.max_hp == want_hp, "대왕 요괴 체력이 사람 수와 맞지 않음 (%d / %d)" % [boss.max_hp, want_hp])
+	await _until(func() -> bool: return boss.act == DaewangBoss.Act.CHASE, 200)
+	_check(boss._alive_guards() == 2, "호위를 둘 부르지 않음 (%d)" % boss._alive_guards())
+	_check(stage.remaining_enemies() == stage._alive.size() + 1, "불려 온 호위가 남은 요괴 수에 들어감")
+	print("  깨어나 호위 둘 부르기: 됨")
+	_kill_guards(boss, p)
 	await _frames(5)
-	p.facing = 1
-	boss._target = p.global_position + Vector2(-10, 0)
-	boss._move = BellBoss.Move.SWING
-	boss._set_state(BellBoss.State.SLIDE)
+
+	# 2) 휘두르기: 칼 뽑는 소리 뒤 때맞춰 막으면 크게 비틀거리고, 그동안은 두 배로 아프다
+	await _fresh(boss, p, -40.0)
+	boss.start_move(DaewangBoss.Move.SWEEP)
 	var pressed := false
-	for i in 400:
+	for i in 200:
 		await _frames(1)
-		if boss.state == BellBoss.State.SWEEP and not pressed:
-			var r := boss.hurt_rect().grow(40.0)
-			if r.intersects(p.hurt_rect()):
-				p.facing = 1 if boss.center().x > p.global_position.x else -1
-				_key(KEY_K, true)
-				pressed = true
-		if boss.state == BellBoss.State.DROP or boss.state == BellBoss.State.DOWN or boss.state == BellBoss.State.BACK:
+		if boss.act == DaewangBoss.Act.SWEEP_WIND and not pressed and boss._t >= boss._len - 0.1:
+			p.facing = 1 if boss.global_position.x > p.global_position.x else -1
+			_key(KEY_K, true)
+			pressed = true
+		if boss.act == DaewangBoss.Act.STAGGER:
 			break
 	_key(KEY_K, false)
-	await _until(func() -> bool: return boss.state != BellBoss.State.DROP, 120)
-	_check(boss.state == BellBoss.State.DOWN, "흔들리는 종을 막아 세우지 못함 (상태 %d)" % boss.state)
-	print("  흔들기 막아 세우기: 됨")
-	await _slash_until_rise(boss)
-	await _until(func() -> bool: return boss.state == BellBoss.State.IDLE, 200)
+	_check(boss.act == DaewangBoss.Act.STAGGER, "휘두르기를 받아쳤는데 비틀거리지 않음 (동작 %d)" % boss.act)
+	_check(p.hp == p.max_hp, "받아쳤는데 맞음")
+	await _frames(8)
+	p.teleport_to(Vector2(boss.global_position.x - 24.0, boss.floor_y))
+	p.facing = 1
+	await _frames(2)
+	var before := boss.hp
+	await _slash(1)
+	_check(before - boss.hp == 2, "비틀거리는 대왕 요괴가 두 배로 아프지 않음 (%d)" % (before - boss.hp))
+	print("  휘두르기 받아치고 두 배로 베기: 됨 (%d → %d)" % [before, boss.hp])
 
-	# 3) 울음: 바닥을 타고 오는 충격에 맞는다
-	p.invincible = 0.0
-	var hp := p.hp
-	boss._set_state(BellBoss.State.CHARGE)
-	await _until(func() -> bool: return p.hp < hp, 240)
-	_check(p.hp < hp, "울음의 충격에 맞지 않음")
-	_check(boss.phase == 2 or boss.hp * 2 > boss.max_hp, "체력이 절반인데 둘째 국면이 아님")
-	print("  울음 충격: 됨")
+	# 3) 돌진: 막지 않고 서 있으면 찔린다
+	await _fresh(boss, p, -100.0)
+	boss.start_move(DaewangBoss.Move.DASH)
+	await _until(func() -> bool: return p.hp < p.max_hp, 150)
+	_check(p.hp == p.max_hp - 1, "돌진에 맞지 않음 (%d)" % p.hp)
+	print("  돌진: 됨")
 
-	# 4) 마무리: 체력 1 로 두고 내려앉힌 뒤 친다
-	p.heal_full()
-	await _frames(70)
+	# 4) 내려찍기: 뛰어오른 사이 비켜서면 내려찍기는 피하고, 바닥을 타고 오는 땅울림에 맞는다
+	await _fresh(boss, p, -90.0)
+	boss.start_move(DaewangBoss.Move.LEAP)
+	await _until(func() -> bool: return boss.act == DaewangBoss.Act.LEAP, 120)
+	_check(boss.act == DaewangBoss.Act.LEAP, "대왕 요괴가 뛰어오르지 않음")
+	_stand(boss, -150.0)
+	await _until(func() -> bool: return boss.act == DaewangBoss.Act.SLAM, 120)
+	_check(boss.act == DaewangBoss.Act.SLAM, "대왕 요괴가 내려찍지 않음")
+	_check(p.hp == p.max_hp, "비켜섰는데 내려찍기에 맞음")
+	await _until(func() -> bool: return p.hp < p.max_hp, 120)
+	_check(p.hp == p.max_hp - 1, "땅울림에 맞지 않음 (%d)" % p.hp)
+	print("  내려찍기와 땅울림: 됨")
+
+	# 5) 화살비: 가만히 서 있으면 바람 소리가 난 자리에 화살이 꽂힌다
+	await _fresh(boss, p, -120.0)
+	boss.start_move(DaewangBoss.Move.VOLLEY)
+	await _until(func() -> bool: return p.hp < p.max_hp, 200)
+	_check(p.hp < p.max_hp, "화살비에 맞지 않음")
+	print("  화살비: 됨")
+
+	# 6) 체력이 절반 아래로 내려가면 둘째 국면: 호령하고 호위를 다시 부른다
+	await _fresh(boss, p, -30.0)
+	boss.hp = boss.max_hp / 2 + 1
+	p.facing = 1
+	await _slash(1)
+	_check(boss.phase == 2, "체력이 절반 아래인데 둘째 국면이 아님 (%d / %d)" % [boss.hp, boss.max_hp])
+	await _until(func() -> bool: return boss.act == DaewangBoss.Act.SUMMON, 200)
+	await _until(func() -> bool: return boss.act == DaewangBoss.Act.CHASE, 200)
+	_check(boss._alive_guards() >= 1, "둘째 국면에서 호위를 부르지 않음")
+	print("  둘째 국면 호령과 호위: 됨")
+
+	# 7) 마무리: 쓰러지면 호위도 함께 쓰러지고, 조금 뒤 정수가 드러난다
+	await _fresh(boss, p, -30.0)
 	boss.hp = 1
-	boss._target = p.global_position + Vector2(40, 0)
-	boss._move = BellBoss.Move.DROP
-	boss._set_state(BellBoss.State.SLIDE)
-	await _until(func() -> bool: return boss.state == BellBoss.State.DOWN, 300)
-	p.facing = 1 if boss.center().x > p.global_position.x else -1
-	await _slash_until_rise(boss)
-	_check(boss.state == BellBoss.State.BROKEN, "범종 요괴가 쓰러지지 않음")
-	print("  범종 요괴 쓰러뜨림: 됨")
-	await _until(func() -> bool: return boss.state == BellBoss.State.CLEANSED, 400)
-	_check(boss.state == BellBoss.State.CLEANSED, "종이 맑아지지 않음")
+	p.facing = 1
+	await _slash(1)
+	_check(boss.act == DaewangBoss.Act.DEAD, "대왕 요괴가 쓰러지지 않음")
+	_check(boss._alive_guards() == 0, "대왕 요괴가 쓰러졌는데 호위가 남음")
+	_check(boss.is_in_group("enemies") == false, "쓰러진 대왕 요괴가 아직 칼에 맞음")
+	await _until(func() -> bool: return boss.essence != null, 300)
+	_check(boss.essence != null, "정수가 드러나지 않음")
+	print("  대왕 요괴 쓰러뜨림: 됨")
+	await _frames(90)
 
-	# 5) 요괴가 남아 있으면 맑은 종도 울리지 않는다
-	_check(stage.remaining_enemies() > 0, "종루에 남은 요괴가 없음")
-	await _hit_bell(boss, p)
-	await _frames(30)
-	_check(boss.state == BellBoss.State.CLEANSED, "요괴가 남았는데 맑은 종이 울림 (상태 %d)" % boss.state)
-	print("  요괴가 남으면 종이 울리지 않음: 됨")
-	# 6) 남은 요괴를 쓰러뜨리고 맑은 종을 친다 → 울림이 가라앉으면 끝 화면
+	# 8) 요괴가 남아 있으면 정수에 손이 닿지 않는다
+	var essence := boss.essence
+	p.teleport_to(Vector2(boss.global_position.x - 14.0, boss.floor_y))
+	p.facing = 1
+	await _frames(5)
+	_check(stage.remaining_enemies() > 0, "마지막 마당에 남은 요괴가 없음")
+	await _tap(KEY_E)
+	_check(not essence.asking, "요괴가 남았는데 정수를 마시겠냐고 물음")
+	print("  요괴가 남으면 정수에 손이 닿지 않음: 됨")
+
+	# 9) 남은 요괴를 쓰러뜨리고: 상호작용 키 → 물음 → 한 번 더 → 마신다 → 끝 이야기 → 끝 화면
 	for e in stage._alive.values():
 		if is_instance_valid(e):
 			e.process_mode = Node.PROCESS_MODE_INHERIT
 	_kill_all(p)
 	await _frames(10)
-	_check(stage.remaining_enemies() == 0, "종루의 요괴를 다 쓰러뜨렸는데 남은 수가 0 이 아님")
-	await _hit_bell(boss, p)
-	await _until(func() -> bool: return boss.state == BellBoss.State.RUNG, 120)
-	_check(boss.state == BellBoss.State.RUNG, "맑은 종이 울리지 않음 (상태 %d)" % boss.state)
-	print("  마지막 종: 됨")
-	await _until(func() -> bool: return get_tree().current_scene != null and get_tree().current_scene.name == "Ending", 1500)
-	_check(get_tree().current_scene.name == "Ending", "끝 화면으로 가지 않음")
-	print("  끝 화면: 됨")
+	_check(stage.remaining_enemies() == 0, "요괴를 다 쓰러뜨렸는데 남은 수가 0 이 아님")
+	await _tap(KEY_E)
+	_check(essence.asking, "상호작용 키를 눌렀는데 정수를 마시겠냐고 묻지 않음")
+	await _tap(KEY_E)
+	_check(essence.drunk and stage.is_leaving(), "한 번 더 눌렀는데 정수를 마시지 않음")
+	print("  정수를 마심: 됨")
+	var story: Node = await _wait_scene("Story", 400)
+	_check(story != null and story.part == "epilogue", "정수를 마셨는데 끝 이야기가 아님")
+	StoryPlayer.auto_advance = 0.05
+	Engine.time_scale = 8.0
+	var ending: Node = await _wait_scene("Ending", 4000)
+	Engine.time_scale = 1.0
+	_check(ending != null, "끝 이야기 뒤에 끝 화면으로 가지 않음")
+	print("  끝 이야기와 끝 화면: 됨")
 	await _frames(200)
 	_key(KEY_ENTER, true)
 	await _frames(2)
@@ -222,17 +257,57 @@ func _boss_fight() -> void:
 	_check(get_tree().current_scene.name != "Ending", "끝 화면에서 처음으로 돌아가지 않음")
 
 
-## 맑은 종 곁에서 뛰어올라 벤다
-func _hit_bell(boss: BellBoss, p: Player) -> void:
-	p.teleport_to(Vector2(boss.center().x - 14.0, Game.stage.map.cell_feet(Vector2i(14, 11)).y))
-	p.facing = 1
-	await _frames(5)
-	_key(KEY_SPACE, true)
-	await _frames(14)
-	_key(KEY_J, true)
+## 대왕 요괴에게서 dx 만큼 떨어진 뜰 바닥에 선다. 2P 는 1P 바로 뒤에 (1P 가 늘 더 가깝게).
+func _stand(boss: DaewangBoss, dx: float) -> void:
+	var stage := Game.stage
+	var x := clampf(boss.global_position.x + dx, boss.arena_left + 12.0, boss.arena_right - 12.0)
+	stage.players[0].teleport_to(Vector2(x, boss.floor_y))
+	stage.players[0].facing = 1 if boss.global_position.x > x else -1
+	if stage.players.size() > 1:
+		stage.players[1].teleport_to(Vector2(x - 16.0 * signf(boss.global_position.x - x), boss.floor_y))
+
+
+## 다음 점검 전: 대왕 요괴가 쫓기로 돌아오기를 기다렸다가 스스로 수를 고르지 못하게 하고, 사람은 다시 기운을 차린다
+func _fresh(boss: DaewangBoss, p: Player, dx: float) -> void:
+	await _until(func() -> bool: return boss.act == DaewangBoss.Act.CHASE, 300)
+	boss._move_cd = 99.0
+	_stand(boss, dx)
+	for q in Game.stage.players:
+		q.heal_full()
+		q.invincible = 0.0
 	await _frames(3)
-	_key(KEY_J, false)
-	_key(KEY_SPACE, false)
+	_check(boss.act == DaewangBoss.Act.CHASE, "대왕 요괴가 쉬지 않음 (동작 %d)" % boss.act)
+	_check(p.hp == p.max_hp, "기운을 되찾지 못함")
+
+
+func _kill_guards(boss: DaewangBoss, p: Player) -> void:
+	for g in boss._guards:
+		if is_instance_valid(g) and g.state != Enemy.State.DEAD:
+			g.die(p, true)
+
+
+func _slash(times: int) -> void:
+	for i in times:
+		_key(KEY_J, true)
+		await _frames(3)
+		_key(KEY_J, false)
+		await _frames(17)
+
+
+func _tap(keycode: Key) -> void:
+	_key(keycode, true)
+	await _frames(3)
+	_key(keycode, false)
+	await _frames(3)
+
+
+func _wait_scene(scene_name: String, limit: int) -> Node:
+	for i in limit:
+		await _frames(1)
+		var s := get_tree().current_scene
+		if s != null and s.name == scene_name and s.is_node_ready():
+			return s
+	return null
 
 
 ## 마당에 남은 요괴를 모두 쓰러뜨린다
@@ -240,17 +315,6 @@ func _kill_all(p: Player) -> void:
 	for e in Game.stage._alive.values():
 		if is_instance_valid(e) and e.state != Enemy.State.DEAD:
 			e.die(p, true)
-
-
-## 종이 다시 올라가기 전까지 연달아 벤다
-func _slash_until_rise(boss: BellBoss) -> void:
-	for i in 12:
-		if boss.state != BellBoss.State.DOWN:
-			return
-		_key(KEY_J, true)
-		await _frames(3)
-		_key(KEY_J, false)
-		await _frames(17)
 
 
 # ---------------------------------------------------------------- 도우미

@@ -21,6 +21,7 @@ func _run() -> void:
 	for layout in Controls.LAYOUTS:
 		Controls.reset_layout(layout)
 	SteamManager.unlocked.clear()
+	Settings.story_seen = true
 	get_tree().current_scene = null
 	get_tree().change_scene_to_file(TITLE)
 	var title: Node = await _wait_scene("Title")
@@ -138,6 +139,8 @@ func _key_rebinding(title: Node) -> void:
 	await _tap(KEY_Q)
 	_check(keys.layout == "kb1", "키보드 1P 로 돌아오지 않음")
 	# 기본값으로
+	await _tap(KEY_DOWN)
+	_check(keys.list.current_id() == "interact", "상호작용 줄로 가지 않음 (%s)" % keys.list.current_id())
 	await _tap(KEY_DOWN)
 	_check(keys.list.current_id() == "reset", "기본값 줄로 가지 않음 (%s)" % keys.list.current_id())
 	await _tap(KEY_ENTER)

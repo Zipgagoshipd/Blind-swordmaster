@@ -1,7 +1,8 @@
 class_name Hud
 extends Control
 ## 화면 구석의 작은 표시: 체력 구슬과 기술 대기 시간, 오른쪽 위에 남은 요괴 수.
-## 1P 는 왼쪽 위, 2P 는 오른쪽 위 (남은 요괴 수 아래). 그 밖에는 쓰러진 동료 위의 작은 고리 하나뿐.
+## 1P 는 왼쪽 위, 2P 는 오른쪽 위 (남은 요괴 수 아래). 그 밖에는 쓰러진 동료 위의 작은 고리와
+## 대왕 요괴와 싸우는 동안 화면 아래 가운데의 가는 체력 막대뿐.
 
 const BEAD := [
 	"..###..",
@@ -19,8 +20,10 @@ const REVIVE_DOTS := 10
 const FONT := preload("res://assets/fonts/Galmuri11-Bold.ttf")
 const FONT_SIZE := 12
 const COUNT_LABEL := "남은 요괴 수 : "
+const BOSS_BAR_W := 150
 
-var fade := 0.0        ## 화면 전체를 덮는 검은 막 (다시 시작할 때)
+var fade := 0.0        ## 화면 전체를 덮는 막 (다시 시작할 때는 검게, 정수를 마시면 하얗게)
+var fade_color := Color(0.0196, 0.0196, 0.0314)
 
 
 func _ready() -> void:
@@ -41,8 +44,11 @@ func _draw() -> void:
 				_draw_player(p)
 				if p.downed:
 					_draw_revive(p)
+		var boss := Stage.current.boss
+		if boss and boss.bar_visible():
+			_draw_boss_bar(boss.hp_ratio(), boss.bar_ratio())
 	if fade > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0196, 0.0196, 0.0314, fade))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(fade_color, fade))
 
 
 func _draw_player(p: Player) -> void:
@@ -81,6 +87,25 @@ func _draw_remaining(n: int) -> void:
 			FONT_SIZE, Color(0.02, 0.02, 0.03, 0.9))
 	FONT.draw_string(get_canvas_item(), Vector2(x, base), COUNT_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, LIGHT)
 	FONT.draw_string(get_canvas_item(), Vector2(x + w_label, base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, num_col)
+
+
+## 화면 아래 가운데: 대왕 요괴의 체력. 맞은 만큼은 잠깐 밝게 남았다가 따라 줄어든다.
+func _draw_boss_bar(ratio: float, trail: float) -> void:
+	var x := int(size.x - BOSS_BAR_W) / 2
+	var y := int(size.y) - 9
+	draw_rect(Rect2(x - 1, y - 1, BOSS_BAR_W + 2, 5), Color(0.02, 0.02, 0.03, 0.85))
+	draw_rect(Rect2(x, y, BOSS_BAR_W, 3), DIM)
+	var lag := int(round(BOSS_BAR_W * maxf(trail, ratio)))
+	var now := int(round(BOSS_BAR_W * ratio))
+	if lag > now:
+		draw_rect(Rect2(x + now, y, lag - now, 3), Color(LIGHT, 0.75))
+	if now > 0:
+		draw_rect(Rect2(x, y, now, 3), SoundVision.COL_ENEMY)
+		draw_rect(Rect2(x, y, now, 1), Color(SoundVision.COL_ENEMY.lightened(0.35), 0.9))
+	# 양 끝의 작은 장식
+	for ex in [x - 3, x + BOSS_BAR_W + 2]:
+		draw_rect(Rect2(ex, y - 1, 1, 5), LINE)
+		draw_rect(Rect2(ex - 1, y + 1, 3, 1), LINE)
 
 
 func _bead(at: Vector2i, c: Color, filled: bool) -> void:

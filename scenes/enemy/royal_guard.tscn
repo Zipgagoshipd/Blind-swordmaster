@@ -1,0 +1,40 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy/royal_guard.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/royal_guard.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(12, 22)
+
+[node name="RoyalGuard" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 3
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+max_hp = 7
+body_size = Vector2(16, 28)
+walk_speed = 30.0
+chase_speed = 76.0
+patrol_range = 32.0
+step_stride = 26.0
+step_radius = 4.5
+step_power = 0.8
+step_sound = "armor_step"
+step_db = -9.0
+attack_range = 36.0
+attack_reach = 48.0
+strike_time = 0.16
+recover_time = 0.6
+attack_cooldown = 0.95
+lunge_speed = 90.0
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -11)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -24)
+hframes = 8
+vframes = 8

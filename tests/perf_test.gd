@@ -1,5 +1,5 @@
 extends Node
-## 헤드리스 성능 점검: 마당마다 장승 앞에서, 종루는 범종 요괴와 싸우는 자리에서도 걸으며 지팡이를 쉬지 않고 두드리고,
+## 헤드리스 성능 점검: 마당마다 장승 앞에서, 마지막 마당은 대왕 요괴와 싸우는 뜰에서도 걸으며 지팡이를 쉬지 않고 두드리고,
 ## 게임 코드가 한 프레임에 쓰는 시간을 직접 잰다. 가장 먼저 도는 노드와 가장 나중에 도는 노드를 하나씩 두고
 ## 그 사이 시간을 physics 와 process 따로 적는다. 가상 머신이 CPU 를 잠깐 가져가면 어느 프레임이든 튈 수 있어
 ## 가장 긴 값 대신 상위 1% 값으로 판단한다. 그리기 비용은 빠지므로 CPU 쪽 여유만 본다. 60fps 한 프레임은 16.6ms.
@@ -66,15 +66,15 @@ func _measure(index: int, boss_fight: bool) -> void:
 	var p := stage.players[0]
 	var label := stage.data.theme
 	if boss_fight:
-		# 종루 마당 한가운데에 오르면 종이 깨어난다 (stages_test 와 같은 자리)
-		p.teleport_to(stage.map.cell_feet(Vector2i(14, 11)))
-		label += " (범종 요괴와 싸움)"
+		# 궁 뜰에 들어서면 대왕 요괴가 깨어나 호위를 부르고 싸운다
+		p.teleport_to(Vector2(stage.boss.arena_left + 80.0, stage.boss.floor_y))
+		label += " (대왕 요괴와 싸움)"
 	elif not stage.checkpoints.is_empty():
 		p.teleport_to(stage.checkpoints[0].global_position)
 	p.invincible = 999.0
 	await _frames(SETTLE_FRAMES)
 	if boss_fight:
-		_check(stage.boss.state != BellBoss.State.SLEEP, "종이 깨어나지 않음")
+		_check(stage.boss.act != DaewangBoss.Act.SLEEP, "대왕 요괴가 깨어나지 않음")
 	var log := {"phys": [], "proc": []}
 	var first := Stamp.new(false, log)
 	var last := Stamp.new(true, log)

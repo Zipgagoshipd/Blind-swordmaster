@@ -1,0 +1,37 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/boss/daewang_boss.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/daewang.png" id="2_sheet"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(20, 50)
+
+[node name="Daewang" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 1
+floor_snap_length = 4.0
+script = ExtResource("1_script")
+body_size = Vector2(26, 58)
+walk_speed = 44.0
+chase_speed = 44.0
+patrol_range = 0.0
+step_stride = 30.0
+step_radius = 6.0
+step_power = 0.9
+step_sound = "armor_step"
+step_db = -4.0
+max_climb = 0
+max_drop = 0
+alert_sound = "royal_roar"
+damage = 2
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -25)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_sheet")
+offset = Vector2(0, -38)
+hframes = 8
+vframes = 10

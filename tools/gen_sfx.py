@@ -600,42 +600,58 @@ def gen_env():
     write("thunder", out)
 
 
-# ---------------------------------------------------------------- 보스와 종
+# ---------------------------------------------------------------- 대왕 요괴
 
 def gen_boss():
     rng = random.Random(51)
-    # 범종: 낮은 울림과 맥놀이(가까운 두 음이 맞물려 일렁임)
-    ratios = [1.0, 2.01, 2.62, 3.24, 3.95, 5.14, 6.42]
-    decays = [0.22, 0.33, 0.42, 0.55, 0.75, 1.0, 1.4]
-    amps = [1.0, 0.75, 0.6, 0.5, 0.35, 0.25, 0.18]
-    beats = [0.0, 0.35, 0.6, 0.45, 0.8, 1.1, 1.5]
-    bell = partials(8.0, 64.0, ratios, decays, amps, detune=beats, attack=0.004)
-    hit = apply_env(lowpass(noise(int(0.08 * SR), rng), 300.0), env_exp(int(0.08 * SR), 40.0))
-    mix_into(bell, hit, 0.0, 1.5)
-    write("temple_bell", reverb(bell, room=0.9, wet=0.25, tail=1.5))
+    # 호령: 낮고 굵게 내지르는 외침 (깨어날 때, 호위를 부를 때)
+    n = int(0.9 * SR)
+    voice = saw(0.9, lambda t: 96.0 + 24.0 * math.sin(math.pi * min(1.0, t / 0.9)) - 20.0 * t, rng, 0.05)
+    voice = bandpass(voice, lambda t: 520.0 + 180.0 * math.sin(math.pi * min(1.0, t / 0.9)), 1.4)
+    rasp = bandpass(noise(n, rng), 900.0, 0.9)
+    out = []
+    mix_into(out, voice, 0.0, 1.0)
+    mix_into(out, rasp, 0.0, 0.3)
+    out = [x * min(1.0, i / (0.06 * SR)) * (0.8 + 0.2 * math.sin(TAU * 7 * i / SR)) for i, x in enumerate(out)]
+    write("royal_roar", reverb(fade_tail(out), room=0.88, wet=0.3, tail=0.8), 0.9)
 
-    hum = partials(1.4, 64.0, [1.0, 2.01, 2.62], [1.2, 1.6, 2.2], [1.0, 0.6, 0.4], detune=[0.0, 0.4, 0.7], attack=0.08)
-    write("bell_hum", hum, 0.7)
-
-    # 나무 삐걱임
-    n = int(0.8 * SR)
-    pulses = saw(0.8, lambda t: 45 + 25 * math.sin(TAU * 1.4 * t), rng, 0.08)
-    creak = bandpass(pulses, 620.0, 2.2)
-    creak = [v * math.sin(math.pi * i / n) for i, v in enumerate(creak)]
-    write("creak", creak, 0.75)
-
-    # 밧줄이 팽팽해지는 소리 (당목 휘두르기 0.4초 전 신호)
-    n = int(0.5 * SR)
-    period = int(SR / 180.0)
-    buf = [rng.uniform(-1, 1) for _ in range(period)]
-    pluck = []
+    # 화살이 날아오는 소리: 높은 바람 소리가 낮아지며 다가온다 (꽂히기 전 신호)
+    n = int(0.6 * SR)
+    whistle = []
+    ph = 0.0
     for i in range(n):
-        v = buf[i % period]
-        nxt = buf[(i + 1) % period]
-        buf[i % period] = 0.497 * (v + nxt)
-        pluck.append(v)
-    write("rope_snap", pluck, 0.8)
+        t = i / SR
+        ph += TAU * (2600.0 - 1500.0 * (t / 0.6) ** 1.3) / SR
+        whistle.append(math.sin(ph) * min(1.0, t / 0.4) ** 1.5)
+    air = bandpass(noise(n, rng), lambda t: 3000.0 - 1500.0 * t / 0.6, 2.0)
+    air = [x * min(1.0, (i / n) / 0.7) for i, x in enumerate(air)]
+    out = []
+    mix_into(out, whistle, 0.0, 0.5)
+    mix_into(out, air, 0.0, 0.6)
+    write("arrow_whistle", fade_tail(out), 0.55)
 
+    # 화살이 땅에 꽂히는 소리
+    thud = sine_sweep(0.18, 180.0, 90.0, 22.0, curve=0.5)
+    n = int(0.05 * SR)
+    tick = apply_env(highpass(noise(n, rng), 1800.0), env_exp(n, 90.0))
+    out = []
+    mix_into(out, thud, 0.0, 1.0)
+    mix_into(out, tick, 0.0, 0.7)
+    write("arrow_thud", fade_tail(out), 0.7)
+
+    # 갑옷 발소리: 묵직한 걸음에 쇠미늘이 짤랑인다
+    out = []
+    mix_into(out, step(rng, cut=380.0, thump=50.0, length=0.22), 0.0, 1.0)
+    mix_into(out, partials(0.25, 1900.0, [1.0, 1.37, 1.83], [26.0, 30.0, 36.0], [0.3, 0.22, 0.16]), 0.02, 0.5)
+    write("armor_step", fade_tail(out), 0.85)
+
+    # 큰칼이 바람을 가르는 소리
+    n = int(0.45 * SR)
+    swoosh = bandpass(noise(n, rng), lambda t: 300.0 + 900.0 * math.sin(math.pi * min(1.0, t / 0.45)), 1.2)
+    swoosh = [x * math.sin(math.pi * i / n) ** 2 for i, x in enumerate(swoosh)]
+    write("great_swing", swoosh, 0.8)
+
+    # 내려찍기: 땅이 울리는 큰 쿵
     n = int(1.6 * SR)
     slam = apply_env(lowpass(noise(n, rng), 800.0), env_exp(n, 6.0))
     mix_into(slam, sine_sweep(1.6, 60.0, 38.0, 3.0), 0.0, 1.2)

@@ -2,13 +2,16 @@ class_name SettingsPanel
 extends Control
 ## 설정: 소리 크기, 화면 흔들림, 잔상 길게, 전체 화면, 키 바꾸기.
 ## 처음 화면과 일시정지 메뉴가 같이 쓴다. 바꾸는 즉시 반영되고 닫을 때 저장한다.
+## 처음 화면에서 열면 이야기 다시 보기 줄이 붙는다 (끝 이야기는 한 번 본 뒤부터).
 
 signal closed
+signal story_requested(part: String)
 
 const VOLUME_STEP := 0.1
 
 var list: MenuList
 var keys: KeyBindPanel
+var from_title := false   ## 처음 화면에서 열었나
 
 
 func _ready() -> void:
@@ -45,10 +48,16 @@ func _refresh() -> void:
 		{"id": "sfx", "text": "효과음", "kind": "slider", "value": Settings.sfx_volume},
 		{"id": "shake", "text": "화면 흔들림", "kind": "toggle", "value": Settings.screen_shake},
 		{"id": "afterimage", "text": "잔상 길게", "kind": "toggle", "value": Settings.long_afterimage},
-		{"id": "fullscreen", "text": "전체 화면", "kind": "toggle", "value": Settings.fullscreen},
-		{"id": "keys", "text": "키 바꾸기", "kind": "button"},
-		{"id": "back", "text": "돌아가기", "kind": "button"},
 	]
+	# 휴대폰에는 창도 키보드도 없다
+	if not OS.has_feature("mobile"):
+		rows.append({"id": "fullscreen", "text": "전체 화면", "kind": "toggle", "value": Settings.fullscreen})
+		rows.append({"id": "keys", "text": "키 바꾸기", "kind": "button"})
+	if from_title:
+		rows.append({"id": "prologue", "text": "스토리 다시 보기", "kind": "button"})
+		if Settings.ending_seen:
+			rows.append({"id": "epilogue", "text": "끝 이야기 다시 보기", "kind": "button"})
+	rows.append({"id": "back", "text": "돌아가기", "kind": "button"})
 	list.set_items(rows)
 	list.top = floorf((get_viewport_rect().size.y - rows.size() * list.row_h) * 0.5)
 
@@ -83,6 +92,11 @@ func _on_chosen(id: String) -> void:
 			list.active = false
 			keys.open()
 			Sfx.play("staff_tap", -10.0, 1.1)
+		"prologue", "epilogue":
+			Settings.save_settings()
+			visible = false
+			list.active = false
+			story_requested.emit(id)
 		"back":
 			_close()
 
